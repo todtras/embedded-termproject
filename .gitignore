@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+*.pyc
+runs/*
+!runs/real_*.md
+!runs/real_measure.md

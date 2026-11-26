@@ -1,0 +1,205 @@
+"""fsm.py 단위 테스트 (MuJoCo 없이, Signals만으로). 실물도 같은 코드를 쓰므로 동작을 여기서 고정한다.
+
+    python -m pytest tests/test_fsm.py -q
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import numpy as np
+import pytest
+import yaml
+
+from pickplace.fsm import Signals, Stage, StageTracker, grip_open_ratio, jaw_yaw, wrap90
+from pickplace.observation import OBSERVATION_SIZE, build_observation
+
+CFG = yaml.safe_load((Path(__file__).absolute().parents[1] / "config.yaml").read_text(encoding="utf-8"))
+SURF = CFG["task"]["surface_z_m"]
+H = CFG["task"]["object"]["half_size_m"]
+OPEN = CFG["advanced"]["gripper"]["open_rad"]
+CLOSED = CFG["advanced"]["gripper"]["closed_rad"]
+OFFSET = CFG["fsm"]["wrist_roll_yaw_offset_rad"]
+HYST = CFG["fsm"]["hysteresis_steps"]
+CUBE = np.array([0.30, 0.02])
+HOLD_RAD = 0.06          # 시뮬에서 큐브를 쥐었을 때 그리퍼 각
+
+
+def sig(tip, grip_rad=OPEN, close=False, cube_xy=CUBE, cube_yaw=0.0, pan=0.0, roll=None):
+    roll = OFFSET + pan + (cube_yaw or 0.0) if roll is None else roll   # 기본: jaw가 큐브에 정렬됨
+    q = np.array([pan, 0.0, 0.0, 0.0, roll, grip_rad])
+    return Signals(q=q, tip_xyz=np.asarray(tip, float),
+                   cube_xy=None if cube_xy is None else np.asarray(cube_xy, float),
+                   cube_yaw=cube_yaw, grip_close_cmd=close)
+
+
+def run(tracker, s, n):
+    for _ in range(n):
+        tracker.update(s)
+    return tracker.stage
+
+
+def to_lift(tr):
+    """APPROACH → GRASP → LIFT 까지 진행 (잡은 상태로 끝남)."""
+    above = [*CUBE, SURF + H + 0.03]
+    at = [*CUBE, SURF + H]
+    assert run(tr, sig(above), HYST) == Stage.GRASP
+    assert run(tr, sig(at, HOLD_RAD, True, cube_xy=None), HYST) == Stage.LIFT
+
+
+# ----------------------------------------------------------------- helpers
+def test_wrap90_period():
+    for a in np.linspace(-4, 4, 41):
+        assert -np.pi / 4 <= wrap90(a) < np.pi / 4
+        assert wrap90(a) == pytest.approx(wrap90(a + np.pi / 2), abs=1e-9)
+
+
+def test_grip_open_ratio_bounds():
+    assert grip_open_ratio(OPEN, OPEN, CLOSED) == 1.0
+    assert grip_open_ratio(CLOSED, OPEN, CLOSED) == 0.0
+    assert grip_open_ratio(5.0, OPEN, CLOSED) == 1.0
+    held = grip_open_ratio(HOLD_RAD, OPEN, CLOSED)
+    assert held > CFG["fsm"]["gripper_hold_min"]          # 쥐고 있으면 grasped 판정이 나야 함
+
+
+def test_jaw_yaw_includes_pan():
+    q = np.array([0.2, 0, 0, 0, 0.5, 0])
+    assert jaw_yaw(q, OFFSET) == pytest.approx(0.5 - 0.2 - OFFSET)
+
+
+# -------------------------------------------------------------- transitions
+def test_approach_needs_hysteresis():
+    tr = StageTracker(CFG)
+    above = [*CUBE, SURF + H + 0.03]
+    run(tr, sig(above), HYST - 1)
+    assert tr.stage == Stage.APPROACH
+    tr.update(sig(above))
+    assert tr.stage == Stage.GRASP and tr.stage_changed == 1
+
+
+def test_approach_counter_resets_when_condition_breaks():
+    tr = StageTracker(CFG)
+    above, far = [*CUBE, 0.05], [0.25, 0.0, 0.05]
+    run(tr, sig(above), HYST - 1)
+    tr.update(sig(far))
+    run(tr, sig(above), HYST - 1)
+    assert tr.stage == Stage.APPROACH
+
+
+def test_approach_blocked_by_yaw_misalignment():
+    tr = StageTracker(CFG)
+    above = [*CUBE, 0.05]
+    run(tr, sig(above, roll=OFFSET + 0.4), 10)       # 23° 틀어짐
+    assert tr.stage == Stage.APPROACH
+
+
+def test_approach_yaw_uses_90deg_symmetry_and_pan():
+    tr = StageTracker(CFG)
+    above = [*CUBE, 0.05]
+    # 큐브 yaw 0, 팔이 0.3 rad 돌아가 있고 roll은 90° + pan 보정 → 정렬된 것으로 봐야 함
+    run(tr, sig(above, pan=0.3, roll=0.3 + OFFSET + np.pi / 2), HYST)
+    assert tr.stage == Stage.GRASP
+    # pan을 무시한 roll이면 0.3 rad(17°) 틀어짐 → 통과하면 안 됨
+    tr2 = StageTracker(CFG)
+    run(tr2, sig(above, pan=0.3, roll=OFFSET), 10)
+    assert tr2.stage == Stage.APPROACH
+
+
+def test_approach_without_detection_never_advances():
+    tr = StageTracker(CFG)
+    run(tr, sig([*CUBE, 0.05], cube_xy=None, cube_yaw=None), 10)
+    assert tr.stage == Stage.APPROACH
+
+
+def test_full_sequence_to_hold():
+    tr = StageTracker(CFG)
+    to_lift(tr)
+    goal = np.array(CFG["advanced"]["goal_xy"])
+    lifted = [*CUBE, SURF + H + 0.03]
+    assert run(tr, sig(lifted, HOLD_RAD, True, cube_xy=None), HYST) == Stage.TRANSPORT
+    over_goal = [*goal, SURF + H + 0.03]
+    assert run(tr, sig(over_goal, HOLD_RAD, True, cube_xy=None), HYST) == Stage.PLACE
+    # 놓고 위로 빠짐 (열기 명령, 완전 열림, 손끝이 윗면 + 15 mm 이상)
+    retreat = [*goal, SURF + 2 * H + 0.02]
+    assert run(tr, sig(retreat, OPEN, False, cube_xy=goal), HYST) == Stage.HOLD
+    assert run(tr, sig(retreat, OPEN, False, cube_xy=goal), 50) == Stage.HOLD   # 마지막 단계에서 멈춤
+
+
+def test_lift_requires_height():
+    tr = StageTracker(CFG)
+    to_lift(tr)
+    low = [*CUBE, SURF + H + 0.010]                    # 밑면 10 mm < 20 mm
+    assert run(tr, sig(low, HOLD_RAD, True, cube_xy=None), 10) == Stage.LIFT
+
+
+def test_drop_returns_to_grasp_once():
+    tr = StageTracker(CFG)
+    to_lift(tr)
+    tip = [*CUBE, SURF + H + 0.03]
+    changes = []
+    for _ in range(HYST + 3):
+        tr.update(sig(tip, CLOSED, True, cube_xy=None))   # 닫기 명령인데 완전히 닫힘 = 놓침
+        changes.append(tr.stage_changed)
+    assert tr.stage == Stage.GRASP
+    assert changes.count(-1) == 1
+
+
+def test_open_gripper_in_grasp_is_not_grasped():
+    tr = StageTracker(CFG)
+    run(tr, sig([*CUBE, 0.05]), HYST)
+    run(tr, sig([*CUBE, SURF + H], OPEN, False), 10)
+    assert tr.stage == Stage.GRASP and not tr.grasped
+
+
+# ------------------------------------------------------- cube estimate (2.5)
+def test_estimate_follows_camera_then_tip():
+    tr = StageTracker(CFG)
+    tr.update(sig([0.25, 0, 0.05]))
+    np.testing.assert_allclose(tr.cube_xyz_est, [*CUBE, SURF + H])
+    run(tr, sig([*CUBE, 0.05]), HYST)                       # → GRASP
+    tip0 = np.array([CUBE[0] + 0.001, CUBE[1], SURF + H + 0.002])
+    tr.update(sig(tip0, HOLD_RAD, True, cube_xy=None))      # 잡은 Step: 오프셋 고정
+    offset = np.array([*CUBE, SURF + H]) - tip0
+    tip1 = tip0 + [0.05, 0.01, 0.03]
+    tr.update(sig(tip1, HOLD_RAD, True, cube_xy=None))
+    np.testing.assert_allclose(tr.cube_xyz_est, tip1 + offset)
+
+
+def test_estimate_holds_last_value_when_lost():
+    tr = StageTracker(CFG)
+    tr.update(sig([0.25, 0, 0.05], cube_yaw=0.3))
+    tr.update(sig([0.25, 0, 0.05], cube_xy=None, cube_yaw=None))
+    np.testing.assert_allclose(tr.cube_xyz_est, [*CUBE, SURF + H])
+    assert tr.cube_yaw_est == pytest.approx(0.3)
+
+
+def test_reset_clears_state():
+    tr = StageTracker(CFG)
+    to_lift(tr)
+    tr.reset()
+    assert tr.stage == Stage.APPROACH and not tr.grasped and tr.stage_changed == 0
+
+
+# ---------------------------------------------------------- observation (2.6)
+def test_observation_layout():
+    tr = StageTracker(CFG)
+    s = sig([0.25, 0.01, 0.05], cube_yaw=0.2)
+    tr.update(s)
+    obs = build_observation(s, tr, CFG)
+    assert obs.shape == (OBSERVATION_SIZE,) and obs.dtype == np.float32
+    np.testing.assert_allclose(obs[6:9], [0.25, 0.01, 0.05], atol=1e-6)
+    np.testing.assert_allclose(obs[9:12], [*CUBE, SURF + H], atol=1e-6)
+    np.testing.assert_allclose(obs[12:14], [np.sin(0.8), np.cos(0.8)], atol=1e-6)
+    np.testing.assert_allclose(obs[14:16], CFG["advanced"]["goal_xy"], atol=1e-6)
+    assert obs[16] == pytest.approx(1.0)
+    assert obs[17:23].tolist() == [1, 0, 0, 0, 0, 0]
+
+
+def test_observation_yaw_is_90deg_invariant():
+    tr = StageTracker(CFG)
+    a = build_observation(*(lambda s: (s, (tr.update(s), tr)[1]))(sig([0.25, 0, 0.05], cube_yaw=0.2)), CFG)
+    tr2 = StageTracker(CFG)
+    s2 = sig([0.25, 0, 0.05], cube_yaw=0.2 + np.pi / 2)
+    tr2.update(s2)
+    b = build_observation(s2, tr2, CFG)
+    np.testing.assert_allclose(a[12:14], b[12:14], atol=1e-6)

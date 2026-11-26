@@ -10,6 +10,7 @@ week12_sac/env.py 기반. 바뀐 점:
 
 from __future__ import annotations
 
+from collections import deque
 from pathlib import Path
 from typing import Any, Callable, Optional
 
@@ -73,6 +74,7 @@ class PickPlaceEnv(gym.Env):
         reward_function: Optional[RewardFn] = None,
         success_judge_cls: Optional[type] = None,
         render_mode: Optional[str] = None,
+        domain_rand: Optional[bool] = None,
     ) -> None:
         super().__init__()
         if render_mode not in (None, "rgb_array"):
@@ -150,6 +152,17 @@ class PickPlaceEnv(gym.Env):
         self.model.geom_solref[self._cube_geom] = (float(sim["cube_solref_timeconst"]), 1.0)
         self.model.opt.cone = mujoco.mjtCone.mjCONE_ELLIPTIC if sim["elliptic_cone"] else mujoco.mjtCone.mjCONE_PYRAMIDAL
         self.model.opt.impratio = float(sim["impratio"])
+
+        # 도메인 랜덤화 (팀가이드 2.11, 5.6). domain_rand=None이면 config의 enabled를 따른다.
+        dr = self.cfg.get("domain_rand", {})
+        self._dr = dr
+        self._dr_enabled = bool(dr.get("enabled", False)) if domain_rand is None else bool(domain_rand)
+        self._nominal_friction = self.model.geom_friction[self._cube_geom].copy()
+        self._nominal_mass = float(self.model.body_mass[self._cube_body])
+        self._nominal_inertia = self.model.body_inertia[self._cube_body].copy()
+        self._action_delay = 0
+        self._camera_bias = np.zeros(2)
+        self._ctrl_queue: deque = deque()
         self._initial_qpos = np.asarray(task["robot"]["initial_qpos"], dtype=np.float64)
 
         self._tracker = StageTracker(self.cfg)
@@ -261,10 +274,36 @@ class PickPlaceEnv(gym.Env):
         return Signals(
             q=q,
             tip_xyz=self.grasp_point_position(),
-            cube_xy=cube[:2].copy() if visible else None,
+            cube_xy=self._camera_xy(cube) if visible else None,
             cube_yaw=self.cube_yaw() if visible else None,
             grip_close_cmd=self._grip_close_cmd,
         )
+
+    def _camera_xy(self, cube: np.ndarray) -> np.ndarray:
+        """카메라 큐브 위치: 에피소드마다 고정 편향(보정 오차) + 매 Step 노이즈."""
+        xy = cube[:2].copy()
+        if self._dr_enabled:
+            xy += self._camera_bias + self.np_random.normal(0.0, float(self._dr["obs_noise_m"]), 2)
+        return xy
+
+    def _randomize(self) -> None:
+        m, dr = self.model, self._dr
+        m.geom_friction[self._cube_geom] = self._nominal_friction
+        m.body_mass[self._cube_body] = self._nominal_mass
+        m.body_inertia[self._cube_body] = self._nominal_inertia
+        self._action_delay = 0
+        self._camera_bias = np.zeros(2)
+        if not self._dr_enabled:
+            return
+        rng = self.np_random
+        m.geom_friction[self._cube_geom, 0] = self._nominal_friction[0] * rng.uniform(*dr["friction"])
+        mass = rng.uniform(*dr["cube_mass_g"]) / 1000.0
+        m.body_mass[self._cube_body] = mass
+        m.body_inertia[self._cube_body] = self._nominal_inertia * (mass / self._nominal_mass)
+        lo, hi = dr["action_delay_steps"]
+        self._action_delay = int(rng.integers(lo, hi + 1))
+        bias = float(dr["cube_pos_noise_m"])          # 호모그래피 보정 오차 (C 목표 ±5 mm)
+        self._camera_bias = rng.uniform(-bias, bias, 2)
 
     def _truth(self) -> dict[str, Any]:
         fixed, moving, other = self._jaw_contacts()
@@ -278,6 +317,7 @@ class PickPlaceEnv(gym.Env):
             "cube_lin_vel": self._cube_lin_vel(),
             "grip_open": grip_open_ratio(float(q[GRIPPER]), self._open_rad, self._closed_rad),
             "wrist_roll": float(q[WRIST_ROLL]),
+            "pan": float(q[0]),
             "left_jaw_contact": fixed,     # 고정 jaw (gripper body)
             "right_jaw_contact": moving,   # 움직이는 jaw
             "any_gripper_contact": fixed or moving or other,
@@ -297,6 +337,7 @@ class PickPlaceEnv(gym.Env):
         super().reset(seed=seed)
         options = options or {}
         mujoco.mj_resetData(self.model, self.data)
+        self._randomize()
         q3 = self._initial_qpos[:3].copy()
         # 바닥과 겹치지 않도록 정적 IK로 home 자세를 먼저 잡는다 (물리 없이 qpos 직접 설정)
         for _ in range(4):
@@ -326,6 +367,8 @@ class PickPlaceEnv(gym.Env):
         self._ik_rejected = False
         self._tracker.reset()
         self._judge.reset()
+        # 서보 지연: 명령(ctrl)을 action_delay Step 늦게 적용
+        self._ctrl_queue = deque([self.data.ctrl[self._act].copy()] * (self._action_delay + 1))
         sig = self._signals()
         self._tracker.update(sig)
         obs = build_observation(sig, self._tracker, self.cfg)
@@ -356,10 +399,12 @@ class PickPlaceEnv(gym.Env):
         lo, hi = self._jnt_range[WRIST_ROLL]
         self._roll_target = float(np.clip(self._roll_target + action[3] * self._roll_scale, lo, hi))
         self._grip_close_cmd = bool(action[4] > 0.0)
-        self.data.ctrl[self._act[:3]] = q3
-        self.data.ctrl[self._act[WRIST_FLEX]] = self._wrist_flex_for(q3[1], q3[2])
-        self.data.ctrl[self._act[WRIST_ROLL]] = self._roll_target
-        self.data.ctrl[self._act[GRIPPER]] = self._closed_rad if self._grip_close_cmd else self._open_rad
+        command = np.array([*q3, self._wrist_flex_for(q3[1], q3[2]), self._roll_target,
+                            self._closed_rad if self._grip_close_cmd else self._open_rad])
+        self._ctrl_queue.append(command)
+        while len(self._ctrl_queue) > self._action_delay + 1:
+            self._ctrl_queue.popleft()
+        self.data.ctrl[self._act] = self._ctrl_queue[0]
 
         for _ in range(self._frame_skip):      # 접촉해도 끝까지 (3.1-4)
             mujoco.mj_step(self.model, self.data)
@@ -371,9 +416,11 @@ class PickPlaceEnv(gym.Env):
         stage = int(self._tracker.update(sig))
         if self._tracker.stage_changed < 0:
             self._drops += 1
+        new_max_stage = stage > self._max_stage
         self._max_stage = max(self._max_stage, stage)
 
         truth = self._truth()
+        truth["new_max_stage"] = new_max_stage   # 단계 보너스는 처음 도달할 때만 (reward_fsm)
         success = bool(self._judge.update(truth))
         failure, failure_reason = self._failure_state(truth["cube_xyz"])
         terminated = bool(success or failure)

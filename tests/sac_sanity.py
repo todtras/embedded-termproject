@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import json
 import subprocess
+import sys
 import time
 from collections import deque
 from pathlib import Path
@@ -102,6 +103,9 @@ def main() -> None:
     parser.add_argument("--set", nargs="*", default=[], help="config 덮어쓰기, 예: reward_fsm.stage_bonus=20")
     args = parser.parse_args()
     torch.set_num_threads(1)          # 여러 학습을 동시에 돌릴 때 코어를 서로 뺏지 않게
+    if sys.platform == "win32":       # 학습 중 Windows 절전 방지 (프로세스가 끝나면 자동 해제, 설정은 안 바꿈)
+        import ctypes
+        ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | 0x00000001)  # ES_CONTINUOUS | ES_SYSTEM_REQUIRED
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
 

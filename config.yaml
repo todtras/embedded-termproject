@@ -3,13 +3,13 @@ task:
   workspace:
     eef_x:
     - 0.15
-    - 0.4
+    - 0.42
     eef_y:
     - -0.14
     - 0.14
     eef_z:
     - 0.008
-    - 0.035
+    - 0.08
     cube_x:
     - 0.14
     - 0.41
@@ -67,9 +67,9 @@ task:
     max_initial_ik_error_m: 0.001
     max_accepted_ik_error_m: 0.01
   episode:
-    max_steps: 220
+    max_steps: 600
     minimum_cube_z_above_surface_m: -0.002
-    maximum_cube_z_above_surface_m: 0.065
+    maximum_cube_z_above_surface_m: 0.12
 training:
   total_timesteps: 120000
   seed: 12
@@ -98,4 +98,36 @@ evaluation:
     straight: 34
     diagonal_left: 33
     diagonal_right: 33
-environment_version: random_xy_pixel38_reward_step_v1
+environment_version: advanced_pickplace_v0
+advanced:
+  spawn: {x: [0.270, 0.330], y: [-0.060, 0.060], yaw: [-3.14159, 3.14159]}
+  goal_xy: [0.390, 0.000]
+  goal_half_m: 0.025
+  hold_steps: 40
+  wrist_roll_scale_rad: 0.10
+  home_eef_xyz: [0.25, 0.0, 0.06]   # reset 시 IK로 이동하는 시작 EEF 위치 (gripperframe)
+  # 그리퍼 pitch: wrist_flex = pitch - (shoulder_lift + elbow_flex), pitch = interp(EEF 목표 X).
+  # 1.5212 = 수직 아래. 수직이면 X 0.315 이상에 손이 안 닿고(목표 0.39), 0.92처럼 기울이면 잡기가 안 된다
+  # (pitch >= 1.32에서만 잡힘). 그래서 집는 곳(X <= 0.295)은 수직, 목표 쪽으로 갈수록 선형으로 기울인다.
+  pitch_by_x: {x: [0.295, 0.420], rad: [1.5212, 0.725]}
+  # tip_xyz(FSM·관측)로 쓰는 점: gripper body 좌표계에서 잡은 큐브 중심 위치 (시뮬 실측, 10 seed 표준편차 < 1 mm).
+  # moving_fingertip은 그리퍼를 열면 ~70 mm 움직여 APPROACH 판정에 못 쓴다. 실물: FK(gripper body) + 이 오프셋.
+  grasp_point_local_m: [0.00168, -0.00026, -0.10421]
+  gripper: {open_rad: 0.80, closed_rad: -0.175}   # 시뮬 모델 range [-0.175, 1.745]. 실물 0.80 / 0.00
+  # 시뮬 전용 접촉 보정 (실물과 무관). 원래 값(3.35 N·m, solref 0.02, pyramidal, impratio 1)이면 jaw가 큐브를 뚫는다.
+  sim_contact: {gripper_force_nm: 1.0, cube_solref_timeconst: 0.005, elliptic_cone: true, impratio: 10}
+fsm:
+  hysteresis_steps: 3
+  hover_height_m: 0.030
+  approach_xy_tol_m: 0.010
+  approach_yaw_tol_rad: 0.175
+  lift_success_m: 0.020
+  transport_xy_tol_m: 0.012       # 놓을 때 jaw가 큐브를 ~9 mm 끌고 가서 그만큼 덜 간 곳에서 놓아야 함 (8 mm면 PLACE로 못 넘어감)
+  gripper_hold_min: 0.05
+  gripper_open_min: 0.90
+  place_clear_m: 0.015
+  wrist_roll_yaw_offset_rad: 0.045   # jaw yaw = roll - pan - offset (시뮬 실측, fsm.jaw_yaw)
+  camera_timeout_s: 0.2
+reward_fsm: {stage_bonus: 10.0, success: 100.0, failure: 100.0, drop_penalty: 20.0}
+reward_baseline: {distance_weight: 10.0, success: 100.0, failure: 100.0}
+domain_rand: {enabled: false, cube_pos_noise_m: 0.005, obs_noise_m: 0.003, friction: [0.7, 1.3], cube_mass_g: [9, 13], action_delay_steps: [0, 2]}

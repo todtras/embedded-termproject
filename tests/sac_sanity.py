@@ -9,13 +9,17 @@
 from __future__ import annotations
 
 import argparse
+import json
+import subprocess
 import time
 from collections import deque
 from pathlib import Path
 
 import numpy as np
+import torch
+import yaml
 from stable_baselines3 import SAC
-from stable_baselines3.common.callbacks import BaseCallback
+from stable_baselines3.common.callbacks import BaseCallback, CheckpointCallback
 
 from pickplace.fsm import NUM_STAGES, Stage
 from tests.check_reward_fsm import make_env
@@ -57,22 +61,78 @@ class StageRateCallback(BaseCallback):
         return True
 
 
+def apply_overrides(cfg: dict, items: list[str]) -> None:
+    """--set reward_fsm.stage_bonus=20 처럼 점 경로로 config 값을 바꾼다."""
+    for item in items:
+        key, value = item.split("=", 1)
+        node = cfg
+        *parents, leaf = key.split(".")
+        for name in parents:
+            node = node[name]
+        node[leaf] = yaml.safe_load(value)
+
+
+def evaluate(model, env, seeds=range(10)) -> dict:
+    """결정적 정책으로 seed 0~9 평가 (팀가이드 평가 Seed와 같음)."""
+    rows = []
+    for seed in seeds:
+        obs, _ = env.reset(seed=seed)
+        ret, done = 0.0, False
+        while not done:
+            action, _ = model.predict(obs, deterministic=True)
+            obs, r, term, trunc, info = env.step(action)
+            ret += r
+            done = term or trunc
+        rows.append({"seed": seed, "return": ret, "max_stage": info["max_stage"],
+                     "success": bool(info["success"]), "drops": info["drops"],
+                     "failure_reason": info["failure_reason"]})
+    ms = np.array([r["max_stage"] for r in rows])
+    return {"success": int(sum(r["success"] for r in rows)), "episodes": len(rows),
+            "reach": {Stage(k).name: float(np.mean(ms >= k)) for k in range(NUM_STAGES)},
+            "mean_return": float(np.mean([r["return"] for r in rows])), "rows": rows}
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--steps", type=int, default=30000)
     parser.add_argument("--every", type=int, default=5000)
+    parser.add_argument("--checkpoint", type=int, default=100_000)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--out", default="runs/sanity_fsm")
+    parser.add_argument("--set", nargs="*", default=[], help="config 덮어쓰기, 예: reward_fsm.stage_bonus=20")
     args = parser.parse_args()
+    torch.set_num_threads(1)          # 여러 학습을 동시에 돌릴 때 코어를 서로 뺏지 않게
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    env = make_env()
-    model = SAC("MlpPolicy", env, learning_rate=3e-4, buffer_size=300_000, learning_starts=2000,
+
+    base = Path(__file__).absolute().parents[1] / "config.yaml"
+    cfg = yaml.safe_load(base.read_text(encoding="utf-8"))
+    apply_overrides(cfg, args.set)
+    config_copy = out / "config.yaml"
+    config_copy.write_text(yaml.safe_dump(cfg, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    try:
+        commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True,
+                                cwd=base.parent).stdout.strip()
+    except OSError:
+        commit = "unknown"
+    (out / "run_info.json").write_text(json.dumps({"commit": commit, "seed": args.seed, "steps": args.steps,
+                                                   "overrides": args.set}, ensure_ascii=False, indent=2),
+                                       encoding="utf-8")
+    print(f"commit={commit} overrides={args.set}", flush=True)
+
+    env = make_env(str(config_copy))
+    model = SAC("MlpPolicy", env, learning_rate=3e-4, buffer_size=1_000_000, learning_starts=2000,
                 batch_size=256, gamma=0.99, tau=0.005, ent_coef="auto", train_freq=1, gradient_steps=1,
                 policy_kwargs={"net_arch": [256, 256]}, seed=args.seed, device="cpu", verbose=0)
-    model.learn(total_timesteps=args.steps, callback=StageRateCallback(args.every, out / "progress.csv"))
+    callbacks = [StageRateCallback(args.every, out / "progress.csv"),
+                 CheckpointCallback(args.checkpoint, str(out / "checkpoints"), name_prefix="policy")]
+    model.learn(total_timesteps=args.steps, callback=callbacks)
     model.save(out / "policy_final.zip")
-    print("saved", out / "policy_final.zip")
+
+    result = evaluate(model, make_env(str(config_copy)))
+    (out / "eval_seed0-9.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"EVAL seed0-9: success {result['success']}/10 reach={result['reach']} "
+          f"mean_return={result['mean_return']:+.1f}", flush=True)
 
 
 if __name__ == "__main__":

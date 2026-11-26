@@ -45,8 +45,9 @@ class StandInJudge:
         return self.hold_count >= self.hold_steps
 
 
-def make_env() -> PickPlaceEnv:
-    env = PickPlaceEnv(reward_function=compute_reward, success_judge_cls=StandInJudge)
+def make_env(config_path=None) -> PickPlaceEnv:
+    env = PickPlaceEnv(config_path=config_path, reward_function=compute_reward,
+                       success_judge_cls=StandInJudge)
     env._judge.env = env
     return env
 

@@ -44,7 +44,9 @@ def to_lift(tr):
     above = [*CUBE, SURF + H + 0.03]
     at = [*CUBE, SURF + H]
     assert run(tr, sig(above), HYST) == Stage.GRASP
-    assert run(tr, sig(at, HOLD_RAD, True, cube_xy=None), HYST) == Stage.LIFT
+    # 첫 Step은 그리퍼가 아직 움직이는 중(열림→쥔 각)이라 잡음으로 안 봄 → HYST + 1
+    assert run(tr, sig(at, HOLD_RAD, True, cube_xy=None), HYST) == Stage.GRASP
+    assert run(tr, sig(at, HOLD_RAD, True, cube_xy=None), 1) == Stage.LIFT
 
 
 # ----------------------------------------------------------------- helpers
@@ -158,7 +160,10 @@ def test_estimate_follows_camera_then_tip():
     np.testing.assert_allclose(tr.cube_xyz_est, [*CUBE, SURF + H])
     run(tr, sig([*CUBE, 0.05]), HYST)                       # → GRASP
     tip0 = np.array([CUBE[0] + 0.001, CUBE[1], SURF + H + 0.002])
-    tr.update(sig(tip0, HOLD_RAD, True, cube_xy=None))      # 잡은 Step: 오프셋 고정
+    tr.update(sig(tip0, HOLD_RAD, True))                    # 닫히는 중 (아직 안 멈춤)
+    assert not tr.grasped
+    tr.update(sig(tip0, HOLD_RAD, True, cube_xy=None))      # 멈춤 = 잡은 Step: 오프셋 고정
+    assert tr.grasped
     offset = np.array([*CUBE, SURF + H]) - tip0
     tip1 = tip0 + [0.05, 0.01, 0.03]
     tr.update(sig(tip1, HOLD_RAD, True, cube_xy=None))
@@ -203,3 +208,34 @@ def test_observation_yaw_is_90deg_invariant():
     tr2.update(s2)
     b = build_observation(s2, tr2, CFG)
     np.testing.assert_allclose(a[12:14], b[12:14], atol=1e-6)
+
+
+# ------------------------------------------------ 11/27: grasped 속이기 방지
+def _closing(tr, tip, angles):
+    for a in angles:
+        tr.update(sig(tip, a, True))
+
+
+def test_closing_through_band_is_not_grasped():
+    """닫히는 도중 개도 범위를 지나가는 것만으로는 잡은 게 아니다 (튜닝 학습에서 발견된 속임수)."""
+    tr = StageTracker(CFG)
+    at = [*CUBE, SURF + H]
+    run(tr, sig([*CUBE, 0.05]), HYST)
+    _closing(tr, at, [0.69, 0.47, 0.22, -0.04, -0.17, -0.175])     # 시뮬에서 빈손으로 닫을 때 실제 각
+    assert tr.stage == Stage.GRASP and not tr.grasped
+
+
+def test_stalled_wide_open_is_not_grasped():
+    tr = StageTracker(CFG)
+    at = [*CUBE, SURF + H]
+    run(tr, sig([*CUBE, 0.05]), HYST)
+    run(tr, sig(at, 0.6, True), 10)            # grip_open ≈ 0.79 > hold_max
+    assert tr.stage == Stage.GRASP and not tr.grasped
+
+
+def test_grasp_far_from_cube_is_not_grasped():
+    tr = StageTracker(CFG)
+    run(tr, sig([*CUBE, 0.05]), HYST)
+    far = [CUBE[0] + 0.05, CUBE[1], SURF + H]
+    run(tr, sig(far, HOLD_RAD, True), 10)
+    assert tr.stage == Stage.GRASP and not tr.grasped

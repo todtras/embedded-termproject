@@ -124,6 +124,9 @@ fsm:
   lift_success_m: 0.020
   transport_xy_tol_m: 0.012       # 놓을 때 jaw가 큐브를 ~9 mm 끌고 가서 그만큼 덜 간 곳에서 놓아야 함 (8 mm면 PLACE로 못 넘어감)
   gripper_hold_min: 0.05
+  gripper_hold_max: 0.50          # 11/27: 큐브(25 mm)를 쥐면 시뮬 grip_open ≈ 0.24. 이보다 크게 열린 채 멈춘 건 잡은 게 아님
+  gripper_stall_rad: 0.02          # 11/27: 한 Step 그리퍼 각 변화가 이보다 작아야 "큐브에 막혀 멈춤" (닫히는 중 통과 방지)
+  grasp_max_dist_m: 0.020          # 11/27: 새로 잡을 때 손끝(잡는 점)-큐브 추정 위치 거리 상한
   gripper_open_min: 0.90
   place_clear_m: 0.015
   wrist_roll_yaw_offset_rad: 0.045   # jaw yaw = roll - pan - offset (시뮬 실측, fsm.jaw_yaw)

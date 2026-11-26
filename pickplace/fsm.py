@@ -68,6 +68,9 @@ class StageTracker:
         self.lift_success = float(fsm["lift_success_m"])
         self.transport_xy_tol = float(fsm["transport_xy_tol_m"])
         self.hold_min = float(fsm["gripper_hold_min"])
+        self.hold_max = float(fsm["gripper_hold_max"])
+        self.stall_rad = float(fsm["gripper_stall_rad"])
+        self.grasp_max_dist = float(fsm["grasp_max_dist_m"])
         self.open_min = float(fsm["gripper_open_min"])
         self.place_clear = float(fsm["place_clear_m"])
         self.roll_offset = float(fsm["wrist_roll_yaw_offset_rad"])
@@ -90,6 +93,7 @@ class StageTracker:
         self._grasp_offset: Optional[np.ndarray] = None
         self._counter = 0          # 다음 단계 전이 조건이 연속으로 맞은 Step 수
         self._drop_counter = 0     # 놓침 조건이 연속으로 맞은 Step 수
+        self._prev_grip_rad: Optional[float] = None
 
     # --------------------------------------------------------------- helpers
     def _update_estimate(self, sig: Signals, grasped: bool) -> None:
@@ -133,11 +137,29 @@ class StageTracker:
                 and float(tip[2]) >= top + self.place_clear
         return False
 
+    def _grasp_condition(self, sig: Signals) -> bool:
+        """잡음 = 닫기 명령 중 + 개도가 큐브 폭 범위에서 **멈춤** (+ 새로 잡을 땐 손끝이 큐브 근처).
+
+        11/27 튜닝 학습에서 정책이 "닫히는 도중 잠깐 지나가는 개도"로 grasped를 만들어 큐브를 안 들고
+        HOLD까지 가는 것을 발견 → 멈춤(서보가 큐브에 막힘)과 개도 상한, 손끝-큐브 거리를 추가.
+        실물에서도 관절각·FK만으로 계산된다.
+        """
+        grip_rad = float(sig.q[5])
+        prev, self._prev_grip_rad = self._prev_grip_rad, grip_rad
+        stalled = prev is not None and abs(grip_rad - prev) < self.stall_rad
+        in_band = self.hold_min <= self.grip_open <= self.hold_max
+        if not (sig.grip_close_cmd and in_band and stalled):
+            return False
+        if self.grasped:
+            return True
+        near = float(np.linalg.norm(np.asarray(sig.tip_xyz) - self.cube_xyz_est)) <= self.grasp_max_dist
+        return self._have_estimate and near
+
     # ----------------------------------------------------------------- update
     def update(self, sig: Signals) -> Stage:
         self.stage_changed = 0
         self.grip_open = grip_open_ratio(float(sig.q[5]), self.open_rad, self.closed_rad)
-        grasped = bool(sig.grip_close_cmd and self.grip_open >= self.hold_min)
+        grasped = self._grasp_condition(sig)
         self._update_estimate(sig, grasped)
         self.grasped = grasped
 

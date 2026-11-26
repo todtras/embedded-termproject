@@ -3,8 +3,10 @@
 설계 원칙
 - S0~S4 밀집 항은 0 이하(남은 거리·미완료 벌점)만 둔다 → 한 단계에 머물며 보상을 "농사"짓지 못한다.
 - 양수 밀집 항은 HOLD(성공 직전 40 Step)에만.
-- 단계 진입 보너스는 에피소드에서 그 단계에 **처음** 도달할 때만 준다 (truth["new_max_stage"]).
+- 단계 진입 보너스는 아직 보너스를 받지 않은 단계에 들어갈 때만 준다 (truth["bonus_stage"] = 이미 받은 최고 단계).
   놓쳤다가(GRASP 복귀) 다시 들어 올려 보너스를 반복해서 받는 순환을 막는다.
+- 보너스는 시뮬 진짜 값이 그 단계를 확인할 때만 준다 (stage_confirmed). FSM은 실물 신호만 쓰므로
+  속을 수 있다: 11/27 튜닝 학습에서 큐브를 안 들고 HOLD까지 가는 정책이 나왔다.
 - 각 항을 r_* 로 돌려줘서 어떤 항이 학습을 지배하는지 로그로 보이게 한다.
 """
 
@@ -21,6 +23,25 @@ W_VEL = 0.1         # 운반 중 큐브 속도 벌점
 W_HOLD_VEL = 5.0
 HOLD_REWARD = 1.0
 PLACE_NEAR_FLOOR_M = 0.005
+
+
+def stage_confirmed(stage: int, truth: dict, cfg: dict) -> bool:
+    """시뮬 진짜 값으로 그 단계가 실제로 맞는지 (보너스 지급 조건)."""
+    h = float(cfg["task"]["object"]["half_size_m"])
+    cube = np.asarray(truth["cube_xyz"])
+    bottom = float(cube[2] - h - truth["surface_z"])
+    holding = bool(truth["left_jaw_contact"] and truth["right_jaw_contact"])
+    goal_dist = float(np.linalg.norm(cube[:2] - np.asarray(truth["goal_xy"])))
+    if stage <= Stage.GRASP:
+        return True
+    if stage == Stage.LIFT:
+        return holding
+    if stage == Stage.TRANSPORT:
+        return holding and bottom >= float(cfg["fsm"]["lift_success_m"]) - 0.005
+    if stage == Stage.PLACE:
+        return holding and goal_dist <= float(cfg["fsm"]["transport_xy_tol_m"]) + 0.010
+    # HOLD: 놓았고, 바닥에 있고, 목표 영역 안 (중심 기준)
+    return (not truth["any_gripper_contact"]) and bottom < 0.003         and goal_dist <= float(cfg["advanced"]["goal_half_m"])
 
 
 def compute_reward(stage: int, prev_stage: int, truth: dict, success: bool,
@@ -61,7 +82,7 @@ def compute_reward(stage: int, prev_stage: int, truth: dict, success: bool,
     elif stage == Stage.HOLD:
         terms["r_dense"] = HOLD_REWARD - W_HOLD_VEL * speed
 
-    if stage > prev_stage and truth.get("new_max_stage", True):
+    if stage > prev_stage and stage > truth.get("bonus_stage", -1) and stage_confirmed(stage, truth, cfg):
         terms["r_bonus"] = float(rc["stage_bonus"]) * int(stage)
     if stage < prev_stage:
         terms["r_drop"] = -float(rc["drop_penalty"])

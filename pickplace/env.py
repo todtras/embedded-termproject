@@ -176,6 +176,7 @@ class PickPlaceEnv(gym.Env):
         self._grip_close_cmd = False
         self._elapsed_steps = 0
         self._max_stage = 0
+        self._bonus_stage = 0
         self._drops = 0
         self._last_ik_error = 0.0
         self._ik_rejected = False
@@ -362,6 +363,7 @@ class PickPlaceEnv(gym.Env):
         self._grip_close_cmd = False
         self._elapsed_steps = 0
         self._max_stage = 0
+        self._bonus_stage = 0
         self._drops = 0
         self._last_ik_error = 0.0
         self._ik_rejected = False
@@ -416,11 +418,10 @@ class PickPlaceEnv(gym.Env):
         stage = int(self._tracker.update(sig))
         if self._tracker.stage_changed < 0:
             self._drops += 1
-        new_max_stage = stage > self._max_stage
         self._max_stage = max(self._max_stage, stage)
 
         truth = self._truth()
-        truth["new_max_stage"] = new_max_stage   # 단계 보너스는 처음 도달할 때만 (reward_fsm)
+        truth["bonus_stage"] = self._bonus_stage   # 이미 단계 보너스를 받은 최고 단계 (reward_fsm)
         success = bool(self._judge.update(truth))
         failure, failure_reason = self._failure_state(truth["cube_xyz"])
         terminated = bool(success or failure)
@@ -428,6 +429,8 @@ class PickPlaceEnv(gym.Env):
         if truncated:
             failure_reason = "timeout"
         reward, terms = self._reward_function(stage, prev_stage, truth, success, failure, self.cfg)
+        if terms.get("r_bonus", 0.0) > 0.0:
+            self._bonus_stage = stage
         obs = build_observation(sig, self._tracker, self.cfg)
         return obs, float(reward), terminated, truncated, self._info(success, failure_reason, terms, float(reward))
 

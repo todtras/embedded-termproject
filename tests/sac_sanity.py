@@ -93,6 +93,41 @@ def evaluate(model, env, seeds=range(10)) -> dict:
             "mean_return": float(np.mean([r["return"] for r in rows])), "rows": rows}
 
 
+def add_demos(model, env, episodes: int, noise: float, seed0: int = 1000) -> dict:
+    """스크립트 궤적(tests.scripted_policy)으로 에피소드를 만들어 replay buffer에 넣는다.
+
+    탐색 문제(정확한 위치에서 닫고 버텨야 처음 보상이 바뀜)를 시연으로 풀어 준다.
+    절반은 깨끗한 궤적, 절반은 위치·roll 행동에 가우시안 노이즈를 넣어 다양하게. 평가 seed(0~9)와 겹치지 않게 1000번대.
+    성공한 에피소드만 넣는다.
+    """
+    from tests.scripted_policy import ScriptedPolicy
+    rng = np.random.default_rng(seed0)
+    kept = transitions = 0
+    for k in range(episodes):
+        obs, _ = env.reset(seed=seed0 + k)
+        policy = ScriptedPolicy(env)
+        sigma = noise if k % 2 else 0.0
+        episode = []
+        while True:
+            action = policy()
+            if sigma > 0:
+                action = action.copy()
+                action[:4] = np.clip(action[:4] + rng.normal(0.0, sigma, 4), -1.0, 1.0)
+            next_obs, reward, term, trunc, info = env.step(action)
+            episode.append((obs, next_obs, action, reward, term or trunc, trunc))
+            obs = next_obs
+            if term or trunc:
+                break
+        if not info["success"]:
+            continue
+        kept += 1
+        for o, no, a, r, d, tr in episode:
+            model.replay_buffer.add(o[None], no[None], a[None], np.array([r]), np.array([d]),
+                                    [{"TimeLimit.truncated": tr}])
+            transitions += 1
+    return {"episodes": episodes, "kept": kept, "transitions": transitions}
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--steps", type=int, default=30000)
@@ -101,6 +136,9 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--out", default="runs/sanity_fsm")
     parser.add_argument("--set", nargs="*", default=[], help="config 덮어쓰기, 예: reward_fsm.stage_bonus=20")
+    parser.add_argument("--demos", type=int, default=0, help="replay buffer에 미리 넣을 스크립트 시연 에피소드 수")
+    parser.add_argument("--demo-noise", type=float, default=0.3, help="시연 절반에 넣는 행동 노이즈 표준편차")
+    parser.add_argument("--pretrain", type=int, default=0, help="환경 상호작용 전에 시연만으로 할 gradient step 수")
     args = parser.parse_args()
     torch.set_num_threads(1)          # 여러 학습을 동시에 돌릴 때 코어를 서로 뺏지 않게
     if sys.platform == "win32":       # 학습 중 Windows 절전 방지 (프로세스가 끝나면 자동 해제, 설정은 안 바꿈)
@@ -119,15 +157,23 @@ def main() -> None:
                                 cwd=base.parent).stdout.strip()
     except OSError:
         commit = "unknown"
-    (out / "run_info.json").write_text(json.dumps({"commit": commit, "seed": args.seed, "steps": args.steps,
-                                                   "overrides": args.set}, ensure_ascii=False, indent=2),
-                                       encoding="utf-8")
+    run_info = {"commit": commit, "seed": args.seed, "steps": args.steps, "overrides": args.set,
+                "demos": args.demos, "demo_noise": args.demo_noise, "pretrain": args.pretrain}
     print(f"commit={commit} overrides={args.set}", flush=True)
 
     env = make_env(str(config_copy))
     model = SAC("MlpPolicy", env, learning_rate=3e-4, buffer_size=1_000_000, learning_starts=2000,
                 batch_size=256, gamma=0.99, tau=0.005, ent_coef="auto", train_freq=1, gradient_steps=1,
                 policy_kwargs={"net_arch": [256, 256]}, seed=args.seed, device="cpu", verbose=0)
+    if args.demos:
+        run_info["demo_result"] = add_demos(model, env, args.demos, args.demo_noise)
+        print(f"demos: {run_info['demo_result']}", flush=True)
+    if args.pretrain:
+        from stable_baselines3.common.logger import configure
+        model.set_logger(configure(None, []))
+        model.train(gradient_steps=args.pretrain, batch_size=model.batch_size)
+        print(f"pretrained {args.pretrain} gradient steps on demos", flush=True)
+    (out / "run_info.json").write_text(json.dumps(run_info, ensure_ascii=False, indent=2), encoding="utf-8")
     callbacks = [StageRateCallback(args.every, out / "progress.csv"),
                  CheckpointCallback(args.checkpoint, str(out / "checkpoints"), name_prefix="policy")]
     model.learn(total_timesteps=args.steps, callback=callbacks)

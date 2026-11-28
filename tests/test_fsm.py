@@ -194,7 +194,10 @@ def test_observation_layout():
     assert obs.shape == (OBSERVATION_SIZE,) and obs.dtype == np.float32
     np.testing.assert_allclose(obs[6:9], [0.25, 0.01, 0.05], atol=1e-6)
     np.testing.assert_allclose(obs[9:12], [*CUBE, SURF + H], atol=1e-6)
-    np.testing.assert_allclose(obs[12:14], [np.sin(0.8), np.cos(0.8)], atol=1e-6)
+    np.testing.assert_allclose(obs[12:14], [0.0, 1.0], atol=1e-6)      # jaw가 큐브에 정렬됨 → 오차 0
+    s_mis = sig([0.25, 0.01, 0.05], cube_yaw=0.2, roll=OFFSET + 0.2 + 0.1)  # 0.1 rad 틀어짐
+    obs_mis = build_observation(s_mis, tr, CFG)
+    np.testing.assert_allclose(obs_mis[12:14], [np.sin(0.4), np.cos(0.4)], atol=1e-6)
     np.testing.assert_allclose(obs[14:16], CFG["advanced"]["goal_xy"], atol=1e-6)
     assert obs[16] == pytest.approx(1.0)
     assert obs[17:23].tolist() == [1, 0, 0, 0, 0, 0]

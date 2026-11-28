@@ -94,9 +94,14 @@ def compute_reward(stage: int, prev_stage: int, truth: dict, success: bool,
                             - w_close_far * closing_far
                             - w_yaw * yaw_err)
     elif stage == Stage.LIFT:
-        terms["r_dense"] = -w_dist * max(0.0, float(fsm["lift_success_m"]) - bottom)
+        holding = bool(truth["left_jaw_contact"] and truth["right_jaw_contact"])
+        terms["r_dense"] = -w_dist * max(0.0, float(fsm["lift_success_m"]) - bottom) - w_inc * (not holding)
     elif stage == Stage.TRANSPORT:
-        terms["r_dense"] = -w_dist * float(np.linalg.norm(cube[:2] - goal)) - W_VEL * speed
+        # 11/28 8차: 목표 12~14 mm 앞에서 멈춤(기울기 약함), 운반 중 놓아도 FSM이 TRANSPORT에 머물러 벌점 없음
+        w_tr = float(rc.get("w_transport_dist", w_dist))
+        holding = bool(truth["left_jaw_contact"] and truth["right_jaw_contact"])
+        terms["r_dense"] = (-w_tr * float(np.linalg.norm(cube[:2] - goal)) - W_VEL * speed
+                            - w_inc * (not holding))
     elif stage == Stage.PLACE:
         # 열림·비접촉 벌점은 큐브가 바닥 근처(밑면 5 mm 이하)일 때만: 내리는 동안은 쥐고 있어야 하므로
         # 항상 벌점을 주면 높은 곳에서 떨어뜨리는 쪽을 배운다.

@@ -2,7 +2,7 @@
 
 설계 원칙
 - S0~S4 밀집 항은 0 이하(남은 거리·미완료 벌점)만 둔다 → 한 단계에 머물며 보상을 "농사"짓지 못한다.
-- 양수 밀집 항은 HOLD(성공 직전 40 Step)에만, 그것도 시뮬 진짜 값이 목표 안·놓음·바닥을 확인할 때만.
+- 밀집 항은 모든 단계에서 0 이하. 양수는 단계 보너스와 성공 보상뿐 (11/28: HOLD +1/step은 성공보다 버티기가 이득이 됨).
 - 단계 진입 보너스는 아직 보너스를 받지 않은 단계에 들어갈 때만 준다 (truth["bonus_stage"] = 이미 받은 최고 단계).
   놓쳤다가(GRASP 복귀) 다시 들어 올려 보너스를 반복해서 받는 순환을 막는다.
 - 보너스는 시뮬 진짜 값이 그 단계를 확인할 때만 준다 (stage_confirmed). FSM은 실물 신호만 쓰므로
@@ -21,7 +21,6 @@ W_YAW = 0.5         # 정렬 오차 rad당 -0.5 (최대 π/4 → -0.39)
 W_INCOMPLETE = 0.5  # "안 되어 있으면" 벌점 (접촉, 열림, 비접촉)
 W_VEL = 0.1         # 운반 중 큐브 속도 벌점
 W_HOLD_VEL = 5.0
-HOLD_REWARD = 1.0
 PLACE_NEAR_FLOOR_M = 0.005
 # 11/28 4차: GRASP 단계 보강 (3차까지 정책이 큐브 7 cm 위에서 그리퍼만 닫고 안 내려감)
 W_GRASP_DIST = 10.0    # GRASP 단계 거리 가중치 (다른 단계 2.0보다 강하게) → 5 cm 내려가면 +0.5 /step
@@ -44,9 +43,19 @@ def stage_confirmed(stage: int, truth: dict, cfg: dict) -> bool:
         return holding and bottom >= float(cfg["fsm"]["lift_success_m"]) - 0.005
     if stage == Stage.PLACE:
         return holding and goal_dist <= float(cfg["fsm"]["transport_xy_tol_m"]) + 0.010
-    # HOLD: 놓았고, 바닥에 있고, 목표 영역 안 (중심 기준)
+    # HOLD: 놓았고, 바닥에 있고, 큐브 네 모서리가 모두 목표 영역 안 (성공 판정 3.3과 같은 기준)
     return ((not truth["any_gripper_contact"]) and bottom < 0.003
-            and goal_dist <= float(cfg["advanced"]["goal_half_m"]))
+            and cube_in_goal(cube, float(truth["cube_yaw"]), np.asarray(truth["goal_xy"]), h,
+                             float(cfg["advanced"]["goal_half_m"])))
+
+
+def cube_in_goal(cube, yaw: float, goal, h: float, goal_half: float, margin: float = 0.001) -> bool:
+    c, s = np.cos(yaw), np.sin(yaw)
+    for dx, dy in ((h, h), (h, -h), (-h, h), (-h, -h)):
+        x, y = cube[0] + c * dx - s * dy, cube[1] + s * dx + c * dy
+        if abs(x - goal[0]) > goal_half - margin or abs(y - goal[1]) > goal_half - margin:
+            return False
+    return True
 
 
 def compute_reward(stage: int, prev_stage: int, truth: dict, success: bool,
@@ -101,11 +110,11 @@ def compute_reward(stage: int, prev_stage: int, truth: dict, success: bool,
         # 11/28 6차: HOLD 진입은 FSM(실물 신호)만 보므로 목표 밖에 떨어뜨려도 들어온다. 예전엔 그래도 +1/step이라
         # 남은 ~540 Step 동안 +540 > 성공 +100 → "아무 데나 떨어뜨리고 버티기"를 배웠다.
         # 양수는 시뮬 진짜 값이 HOLD를 확인할 때만, 아니면 목표 거리 + 미완료 벌점.
-        if stage_confirmed(Stage.HOLD, truth, cfg):
-            terms["r_dense"] = HOLD_REWARD - W_HOLD_VEL * speed
-        else:
-            terms["r_dense"] = (-w_dist * float(np.linalg.norm(cube[:2] - goal)) - w_inc
-                                - W_HOLD_VEL * speed)
+        # 11/28 7차: 확인된 HOLD에 +1/step을 줘도 성공(에피소드 종료)보다 600 Step 버티기가 이득이었다
+        # (return +675 > 성공 +272). → HOLD 밀집은 0 이하, 양수는 성공 보상 +100만.
+        ok = stage_confirmed(Stage.HOLD, truth, cfg)
+        terms["r_dense"] = (-w_dist * float(np.linalg.norm(cube[:2] - goal)) - w_inc * (not ok)
+                            - W_HOLD_VEL * speed)
 
     if stage > prev_stage and stage > truth.get("bonus_stage", -1) and stage_confirmed(stage, truth, cfg):
         terms["r_bonus"] = float(rc["stage_bonus"]) * int(stage)

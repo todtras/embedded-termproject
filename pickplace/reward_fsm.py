@@ -2,7 +2,7 @@
 
 설계 원칙
 - S0~S4 밀집 항은 0 이하(남은 거리·미완료 벌점)만 둔다 → 한 단계에 머물며 보상을 "농사"짓지 못한다.
-- 양수 밀집 항은 HOLD(성공 직전 40 Step)에만.
+- 양수 밀집 항은 HOLD(성공 직전 40 Step)에만, 그것도 시뮬 진짜 값이 목표 안·놓음·바닥을 확인할 때만.
 - 단계 진입 보너스는 아직 보너스를 받지 않은 단계에 들어갈 때만 준다 (truth["bonus_stage"] = 이미 받은 최고 단계).
   놓쳤다가(GRASP 복귀) 다시 들어 올려 보너스를 반복해서 받는 순환을 막는다.
 - 보너스는 시뮬 진짜 값이 그 단계를 확인할 때만 준다 (stage_confirmed). FSM은 실물 신호만 쓰므로
@@ -90,11 +90,20 @@ def compute_reward(stage: int, prev_stage: int, truth: dict, success: bool,
         # 열림·비접촉 벌점은 큐브가 바닥 근처(밑면 5 mm 이하)일 때만: 내리는 동안은 쥐고 있어야 하므로
         # 항상 벌점을 주면 높은 곳에서 떨어뜨리는 쪽을 배운다.
         near_floor = bottom <= PLACE_NEAR_FLOOR_M
+        goal_dist = float(np.linalg.norm(cube[:2] - goal))
         terms["r_dense"] = (-w_dist * max(0.0, bottom)
+                            - w_dist * goal_dist            # 11/28: 목표 밖에 떨어뜨리는 것도 벌점
                             - w_inc * (1.0 - float(truth["grip_open"])) * near_floor
                             - w_inc * float(truth["any_gripper_contact"]) * near_floor)
     elif stage == Stage.HOLD:
-        terms["r_dense"] = HOLD_REWARD - W_HOLD_VEL * speed
+        # 11/28 6차: HOLD 진입은 FSM(실물 신호)만 보므로 목표 밖에 떨어뜨려도 들어온다. 예전엔 그래도 +1/step이라
+        # 남은 ~540 Step 동안 +540 > 성공 +100 → "아무 데나 떨어뜨리고 버티기"를 배웠다.
+        # 양수는 시뮬 진짜 값이 HOLD를 확인할 때만, 아니면 목표 거리 + 미완료 벌점.
+        if stage_confirmed(Stage.HOLD, truth, cfg):
+            terms["r_dense"] = HOLD_REWARD - W_HOLD_VEL * speed
+        else:
+            terms["r_dense"] = (-w_dist * float(np.linalg.norm(cube[:2] - goal)) - w_inc
+                                - W_HOLD_VEL * speed)
 
     if stage > prev_stage and stage > truth.get("bonus_stage", -1) and stage_confirmed(stage, truth, cfg):
         terms["r_bonus"] = float(rc["stage_bonus"]) * int(stage)

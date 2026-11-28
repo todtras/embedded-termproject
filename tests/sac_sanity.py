@@ -16,6 +16,7 @@ import time
 from collections import deque
 from pathlib import Path
 
+import gymnasium as gym
 import numpy as np
 import torch
 import yaml
@@ -35,17 +36,21 @@ class StageRateCallback(BaseCallback):
         self.max_stages: deque = deque(maxlen=50)
         self.returns: deque = deque(maxlen=50)
         self.successes: deque = deque(maxlen=50)
+        self.cur_successes: deque = deque(maxlen=50)   # 커리큘럼(중간 시작) 에피소드 성공률
         self.ret = 0.0
         self.t0 = time.time()
         self.log_path = log_path
-        log_path.write_text("step,episodes,return," + ",".join(f"reach_{s.name}" for s in Stage) + ",success,steps_per_s\n",
+        log_path.write_text("step,episodes,return," + ",".join(f"reach_{s.name}" for s in Stage) + ",success,steps_per_s,cur_success\n",
                             encoding="utf-8")
         self.episodes = 0
 
     def _on_step(self) -> bool:
         info = self.locals["infos"][0]
         self.ret += float(self.locals["rewards"][0])
-        if self.locals["dones"][0]:
+        if self.locals["dones"][0] and info.get("curriculum_stage", -1) >= 0:
+            self.cur_successes.append(info["success"])
+            self.ret = 0.0
+        elif self.locals["dones"][0]:              # 도달률·return은 처음부터 시작한 에피소드만
             self.max_stages.append(info["max_stage"])
             self.returns.append(self.ret)
             self.successes.append(info["success"])
@@ -55,12 +60,13 @@ class StageRateCallback(BaseCallback):
             ms = np.array(self.max_stages)
             reach = [float(np.mean(ms >= k)) for k in range(NUM_STAGES)]
             sps = self.num_timesteps / (time.time() - self.t0)
+            cur = float(np.mean(self.cur_successes)) if self.cur_successes else float("nan")
             print(f"[{self.num_timesteps:>7}] ep={self.episodes:4d} return={np.mean(self.returns):+8.1f} "
                   + " ".join(f"{Stage(k).name[:4]}={r:.2f}" for k, r in enumerate(reach))
-                  + f" success={np.mean(self.successes):.2f} {sps:.0f} st/s", flush=True)
+                  + f" success={np.mean(self.successes):.2f} cur_success={cur:.2f} {sps:.0f} st/s", flush=True)
             with self.log_path.open("a", encoding="utf-8") as f:
                 f.write(f"{self.num_timesteps},{self.episodes},{np.mean(self.returns):.2f},"
-                        + ",".join(f"{r:.3f}" for r in reach) + f",{np.mean(self.successes):.3f},{sps:.1f}\n")
+                        + ",".join(f"{r:.3f}" for r in reach) + f",{np.mean(self.successes):.3f},{sps:.1f},{cur:.3f}\n")
         return True
 
 
@@ -163,6 +169,53 @@ def add_demos(model, env, episodes: int, noise: float, seed0: int = 1000) -> dic
     return {"episodes": episodes, "kept": kept, "transitions": transitions}
 
 
+CURRICULUM_PHASES = ("descend", "close", "lift", "transport", "lower", "release")
+
+
+class ScriptedStartWrapper(gym.Wrapper):
+    """reset의 일부를 스크립트 궤적 중간 상태에서 시작 (reverse curriculum, 5차).
+
+    확률 prob로 스크립트 정책을 무작위 단계(하강~놓기)까지 돌린 뒤 넘겨준다. FSM·보너스 상태는 실제 Step으로
+    쌓였으므로 그대로 이어진다 (이미 받은 단계 보너스는 다시 안 받음). 에피소드 Step 수는 0부터 다시 센다.
+    info["curriculum_stage"]: 넘겨받을 때의 FSM 단계, 일반 시작이면 -1.
+    """
+
+    def __init__(self, env, prob: float, seed: int = 0) -> None:
+        super().__init__(env)
+        self.prob = prob
+        self.rng = np.random.default_rng(seed + 12345)
+        self.start_stage = -1
+
+    def reset(self, **kwargs):
+        obs, info = self.env.reset(**kwargs)
+        self.start_stage = -1
+        if self.rng.random() >= self.prob:
+            return obs, info
+        from tests.scripted_policy import ScriptedPolicy
+        base = self.env.unwrapped
+        policy = ScriptedPolicy(base)
+        stop_phase = CURRICULUM_PHASES[self.rng.integers(len(CURRICULUM_PHASES))]
+        extra = int(self.rng.integers(0, 8))
+        info = {"stage": 0}
+        for _ in range(200):
+            action = policy()
+            if policy.phase == stop_phase:
+                if extra == 0:
+                    break
+                extra -= 1
+            obs, _, term, trunc, info = self.env.step(action)
+            if term or trunc:                       # 거의 없음: 그냥 일반 시작으로
+                return self.env.reset(**kwargs)
+        base._elapsed_steps = 0
+        self.start_stage = int(info["stage"])
+        return obs, info
+
+    def step(self, action):
+        obs, r, term, trunc, info = self.env.step(action)
+        info["curriculum_stage"] = self.start_stage
+        return obs, r, term, trunc, info
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--steps", type=int, default=30000)
@@ -176,6 +229,8 @@ def main() -> None:
     parser.add_argument("--demo-ratio", type=float, default=0.0,
                         help="0보다 크면 매 배치의 이 비율을 시연에서 뽑는다 (DemoMixReplayBuffer)")
     parser.add_argument("--pretrain", type=int, default=0, help="환경 상호작용 전에 시연만으로 할 gradient step 수")
+    parser.add_argument("--curriculum", type=float, default=0.0,
+                        help="reset을 스크립트 궤적 중간 상태에서 시작할 확률 (ScriptedStartWrapper)")
     args = parser.parse_args()
     torch.set_num_threads(1)          # 여러 학습을 동시에 돌릴 때 코어를 서로 뺏지 않게
     if sys.platform == "win32":       # 학습 중 Windows 절전 방지 (프로세스가 끝나면 자동 해제, 설정은 안 바꿈)
@@ -196,10 +251,11 @@ def main() -> None:
         commit = "unknown"
     run_info = {"commit": commit, "seed": args.seed, "steps": args.steps, "overrides": args.set,
                 "demos": args.demos, "demo_noise": args.demo_noise, "pretrain": args.pretrain,
-                "demo_ratio": args.demo_ratio}
+                "demo_ratio": args.demo_ratio, "curriculum": args.curriculum}
     print(f"commit={commit} overrides={args.set}", flush=True)
 
-    env = make_env(str(config_copy))
+    base_env = make_env(str(config_copy))
+    env = ScriptedStartWrapper(base_env, args.curriculum, args.seed) if args.curriculum > 0 else base_env
     model = SAC("MlpPolicy", env, learning_rate=3e-4, buffer_size=1_000_000, learning_starts=2000,
                 batch_size=256, gamma=0.99, tau=0.005, ent_coef="auto", train_freq=1, gradient_steps=1,
                 policy_kwargs={"net_arch": [256, 256]}, seed=args.seed, device="cpu", verbose=0,
@@ -207,7 +263,7 @@ def main() -> None:
     if args.demo_ratio > 0:
         model.replay_buffer.demo_ratio = args.demo_ratio
     if args.demos:
-        run_info["demo_result"] = add_demos(model, env, args.demos, args.demo_noise)
+        run_info["demo_result"] = add_demos(model, base_env, args.demos, args.demo_noise)
         print(f"demos: {run_info['demo_result']}", flush=True)
     if args.pretrain:
         from stable_baselines3.common.logger import configure

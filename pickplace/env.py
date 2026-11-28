@@ -319,6 +319,7 @@ class PickPlaceEnv(gym.Env):
             "grip_open": grip_open_ratio(float(q[GRIPPER]), self._open_rad, self._closed_rad),
             "wrist_roll": float(q[WRIST_ROLL]),
             "pan": float(q[0]),
+            "grip_close_cmd": bool(self._grip_close_cmd),
             "left_jaw_contact": fixed,     # 고정 jaw (gripper body)
             "right_jaw_contact": moving,   # 움직이는 jaw
             "any_gripper_contact": fixed or moving or other,

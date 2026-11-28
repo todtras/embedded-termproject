@@ -20,7 +20,9 @@ import numpy as np
 import torch
 import yaml
 from stable_baselines3 import SAC
+from stable_baselines3.common.buffers import ReplayBuffer
 from stable_baselines3.common.callbacks import BaseCallback, CheckpointCallback
+from stable_baselines3.common.type_aliases import ReplayBufferSamples
 
 from pickplace.fsm import NUM_STAGES, Stage
 from tests.check_reward_fsm import make_env
@@ -93,6 +95,38 @@ def evaluate(model, env, seeds=range(10)) -> dict:
             "mean_return": float(np.mean([r["return"] for r in rows])), "rows": rows}
 
 
+class DemoMixReplayBuffer(ReplayBuffer):
+    """시연을 따로 보관하고 매 배치의 demo_ratio만큼 시연에서 뽑는 replay buffer.
+
+    3차 학습에서 시연이 큰 버퍼에 묻혀 효과가 사라짐 → 비율을 고정한다.
+    """
+
+    demo_ratio = 0.0
+
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        self.demo = ReplayBuffer(200_000, self.observation_space, self.action_space, device=self.device,
+                                 n_envs=1, handle_timeout_termination=True)
+
+    def sample(self, batch_size: int, env=None) -> ReplayBufferSamples:
+        n_demo = int(round(batch_size * self.demo_ratio)) if self.demo.size() else 0
+        if self.size() == 0:
+            n_demo = batch_size
+        if n_demo == 0:
+            return super().sample(batch_size, env)
+        demo = self.demo.sample(n_demo, env)
+        if n_demo == batch_size:
+            return demo
+        own = super().sample(batch_size - n_demo, env)
+        return ReplayBufferSamples(*(th_cat(a, b) for a, b in zip(own, demo)))
+
+
+def th_cat(a, b):
+    if a is None or b is None:          # 선택 필드(예: discounts)는 None일 수 있음
+        return None
+    return torch.cat([a, b], dim=0)
+
+
 def add_demos(model, env, episodes: int, noise: float, seed0: int = 1000) -> dict:
     """스크립트 궤적(tests.scripted_policy)으로 에피소드를 만들어 replay buffer에 넣는다.
 
@@ -121,8 +155,9 @@ def add_demos(model, env, episodes: int, noise: float, seed0: int = 1000) -> dic
         if not info["success"]:
             continue
         kept += 1
+        target = getattr(model.replay_buffer, "demo", model.replay_buffer)
         for o, no, a, r, d, tr in episode:
-            model.replay_buffer.add(o[None], no[None], a[None], np.array([r]), np.array([d]),
+            target.add(o[None], no[None], a[None], np.array([r]), np.array([d]),
                                     [{"TimeLimit.truncated": tr}])
             transitions += 1
     return {"episodes": episodes, "kept": kept, "transitions": transitions}
@@ -138,6 +173,8 @@ def main() -> None:
     parser.add_argument("--set", nargs="*", default=[], help="config 덮어쓰기, 예: reward_fsm.stage_bonus=20")
     parser.add_argument("--demos", type=int, default=0, help="replay buffer에 미리 넣을 스크립트 시연 에피소드 수")
     parser.add_argument("--demo-noise", type=float, default=0.3, help="시연 절반에 넣는 행동 노이즈 표준편차")
+    parser.add_argument("--demo-ratio", type=float, default=0.0,
+                        help="0보다 크면 매 배치의 이 비율을 시연에서 뽑는다 (DemoMixReplayBuffer)")
     parser.add_argument("--pretrain", type=int, default=0, help="환경 상호작용 전에 시연만으로 할 gradient step 수")
     args = parser.parse_args()
     torch.set_num_threads(1)          # 여러 학습을 동시에 돌릴 때 코어를 서로 뺏지 않게
@@ -158,13 +195,17 @@ def main() -> None:
     except OSError:
         commit = "unknown"
     run_info = {"commit": commit, "seed": args.seed, "steps": args.steps, "overrides": args.set,
-                "demos": args.demos, "demo_noise": args.demo_noise, "pretrain": args.pretrain}
+                "demos": args.demos, "demo_noise": args.demo_noise, "pretrain": args.pretrain,
+                "demo_ratio": args.demo_ratio}
     print(f"commit={commit} overrides={args.set}", flush=True)
 
     env = make_env(str(config_copy))
     model = SAC("MlpPolicy", env, learning_rate=3e-4, buffer_size=1_000_000, learning_starts=2000,
                 batch_size=256, gamma=0.99, tau=0.005, ent_coef="auto", train_freq=1, gradient_steps=1,
-                policy_kwargs={"net_arch": [256, 256]}, seed=args.seed, device="cpu", verbose=0)
+                policy_kwargs={"net_arch": [256, 256]}, seed=args.seed, device="cpu", verbose=0,
+                replay_buffer_class=DemoMixReplayBuffer if args.demo_ratio > 0 else None)
+    if args.demo_ratio > 0:
+        model.replay_buffer.demo_ratio = args.demo_ratio
     if args.demos:
         run_info["demo_result"] = add_demos(model, env, args.demos, args.demo_noise)
         print(f"demos: {run_info['demo_result']}", flush=True)

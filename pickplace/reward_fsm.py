@@ -23,6 +23,10 @@ W_VEL = 0.1         # 운반 중 큐브 속도 벌점
 W_HOLD_VEL = 5.0
 HOLD_REWARD = 1.0
 PLACE_NEAR_FLOOR_M = 0.005
+# 11/28 4차: GRASP 단계 보강 (3차까지 정책이 큐브 7 cm 위에서 그리퍼만 닫고 안 내려감)
+W_GRASP_DIST = 10.0    # GRASP 단계 거리 가중치 (다른 단계 2.0보다 강하게) → 5 cm 내려가면 +0.5 /step
+W_CLOSE_FAR = 0.2      # 큐브에서 GRASP_CLOSE_DIST_M 넘게 떨어져서 닫으면 벌점
+GRASP_CLOSE_DIST_M = 0.015
 
 
 def stage_confirmed(stage: int, truth: dict, cfg: dict) -> bool:
@@ -41,7 +45,8 @@ def stage_confirmed(stage: int, truth: dict, cfg: dict) -> bool:
     if stage == Stage.PLACE:
         return holding and goal_dist <= float(cfg["fsm"]["transport_xy_tol_m"]) + 0.010
     # HOLD: 놓았고, 바닥에 있고, 목표 영역 안 (중심 기준)
-    return (not truth["any_gripper_contact"]) and bottom < 0.003         and goal_dist <= float(cfg["advanced"]["goal_half_m"])
+    return ((not truth["any_gripper_contact"]) and bottom < 0.003
+            and goal_dist <= float(cfg["advanced"]["goal_half_m"]))
 
 
 def compute_reward(stage: int, prev_stage: int, truth: dict, success: bool,
@@ -66,8 +71,17 @@ def compute_reward(stage: int, prev_stage: int, truth: dict, success: bool,
                              - float(fsm["wrist_roll_yaw_offset_rad"]) - truth["cube_yaw"]))
         terms["r_dense"] = -w_dist * float(np.linalg.norm(tip - hover)) - w_yaw * yaw_err
     elif stage == Stage.GRASP:
-        both = truth["left_jaw_contact"] and truth["right_jaw_contact"]
-        terms["r_dense"] = -w_dist * float(np.linalg.norm(tip - cube)) - w_inc * (not both)
+        w_grasp = float(rc.get("w_grasp_dist", W_GRASP_DIST))
+        w_close_far = float(rc.get("w_close_far", W_CLOSE_FAR))
+        dist = float(np.linalg.norm(tip - cube))
+        jaws = int(truth["left_jaw_contact"]) + int(truth["right_jaw_contact"])
+        closing_far = bool(truth.get("grip_close_cmd", False)) and dist > GRASP_CLOSE_DIST_M
+        yaw_err = abs(wrap90(truth["wrist_roll"] - truth["pan"]
+                             - float(fsm["wrist_roll_yaw_offset_rad"]) - truth["cube_yaw"]))
+        terms["r_dense"] = (-w_grasp * dist
+                            - w_inc * (1.0 - 0.5 * jaws)          # 한쪽만 닿아도 절반
+                            - w_close_far * closing_far
+                            - w_yaw * yaw_err)
     elif stage == Stage.LIFT:
         terms["r_dense"] = -w_dist * max(0.0, float(fsm["lift_success_m"]) - bottom)
     elif stage == Stage.TRANSPORT:

@@ -242,3 +242,17 @@ def test_grasp_far_from_cube_is_not_grasped():
     far = [CUBE[0] + 0.05, CUBE[1], SURF + H]
     run(tr, sig(far, HOLD_RAD, True), 10)
     assert tr.stage == Stage.GRASP and not tr.grasped
+
+
+def test_grasp_stays_while_servo_moves_slightly():
+    """잡은 뒤 그리퍼 각이 조금씩 움직여도(멈춤 아님) grasped 유지 + 추정은 손끝을 계속 따라감 (9차 학습 버그)."""
+    tr = StageTracker(CFG)
+    to_lift(tr)
+    tip = np.array([*CUBE, SURF + H])
+    offset = tr.cube_xyz_est - tip
+    for k in range(6):
+        tip = tip + [0.0, 0.0, 0.004]
+        angle = HOLD_RAD + (0.03 if k % 2 else -0.03)        # 한 Step 변화 0.06 rad > stall 0.02
+        tr.update(sig(tip, angle, True, cube_xy=None))
+        assert tr.grasped
+        np.testing.assert_allclose(tr.cube_xyz_est, tip + offset)

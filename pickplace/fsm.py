@@ -148,10 +148,13 @@ class StageTracker:
         prev, self._prev_grip_rad = self._prev_grip_rad, grip_rad
         stalled = prev is not None and abs(grip_rad - prev) < self.stall_rad
         in_band = self.hold_min <= self.grip_open <= self.hold_max
+        if self.grasped:
+            # 이미 잡은 동안은 멈춤을 다시 요구하지 않는다. 11/28: 들어 올릴 때 서보가 조금 움직여 한 Step만
+            # grasped가 꺼지면 그 Step엔 카메라도 가려져 추정이 멈추고, 다음 Step에 틀린 오프셋으로 다시 고정됨
+            # (9차 학습에서 추정 오차 ~19 mm → 목표 위인데 PLACE로 못 넘어감).
+            return sig.grip_close_cmd and in_band
         if not (sig.grip_close_cmd and in_band and stalled):
             return False
-        if self.grasped:
-            return True
         near = float(np.linalg.norm(np.asarray(sig.tip_xyz) - self.cube_xyz_est)) <= self.grasp_max_dist
         return self._have_estimate and near
 

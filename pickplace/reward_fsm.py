@@ -69,7 +69,9 @@ def compute_reward(stage: int, prev_stage: int, truth: dict, success: bool,
         hover = cube + np.array([0.0, 0.0, float(fsm["hover_height_m"])])
         yaw_err = abs(wrap90(truth["wrist_roll"] - truth["pan"]
                              - float(fsm["wrist_roll_yaw_offset_rad"]) - truth["cube_yaw"]))
-        terms["r_dense"] = -w_dist * float(np.linalg.norm(tip - hover)) - w_yaw * yaw_err
+        # 11/28: 결정적 정책이 큐브 중심에서 ~16 mm(기준 10 mm)에 멈춤 → 기울기 보강용 가중치 (기본은 w_dist 그대로)
+        w_appr = float(rc.get("w_approach_dist", w_dist))
+        terms["r_dense"] = -w_appr * float(np.linalg.norm(tip - hover)) - w_yaw * yaw_err
     elif stage == Stage.GRASP:
         w_grasp = float(rc.get("w_grasp_dist", W_GRASP_DIST))
         w_close_far = float(rc.get("w_close_far", W_CLOSE_FAR))

@@ -82,7 +82,11 @@ def compute_reward(stage: int, prev_stage: int, truth: dict, success: bool,
         w_appr = float(rc.get("w_approach_dist", w_dist))
         # 11/29 12차: 정렬 오차 15~16°(기준 10°)에서 행동 0으로 멈춘 정책 2건 → 정렬 가중치 따로 (기본은 w_yaw 그대로)
         w_appr_yaw = float(rc.get("w_approach_yaw", w_yaw))
-        terms["r_dense"] = -w_appr * float(np.linalg.norm(tip - hover)) - w_appr_yaw * yaw_err
+        # 11/29 15차: 결정적 정책이 xy 13~15 mm(기준 10 mm), 정렬 1~2°에서 행동 0으로 멈춤 (밀어 주면 GRASP로 넘어감)
+        # → FSM 전이 조건인 xy 거리만 따로 한 번 더 벌점 (기본 0 = 예전과 같음)
+        w_appr_xy = float(rc.get("w_approach_xy", 0.0))
+        terms["r_dense"] = (-w_appr * float(np.linalg.norm(tip - hover)) - w_appr_yaw * yaw_err
+                            - w_appr_xy * float(np.linalg.norm(tip[:2] - cube[:2])))
     elif stage == Stage.GRASP:
         w_grasp = float(rc.get("w_grasp_dist", W_GRASP_DIST))
         w_close_far = float(rc.get("w_close_far", W_CLOSE_FAR))

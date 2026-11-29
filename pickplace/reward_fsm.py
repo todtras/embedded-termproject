@@ -80,7 +80,9 @@ def compute_reward(stage: int, prev_stage: int, truth: dict, success: bool,
                              - float(fsm["wrist_roll_yaw_offset_rad"]) - truth["cube_yaw"]))
         # 11/28: 결정적 정책이 큐브 중심에서 ~16 mm(기준 10 mm)에 멈춤 → 기울기 보강용 가중치 (기본은 w_dist 그대로)
         w_appr = float(rc.get("w_approach_dist", w_dist))
-        terms["r_dense"] = -w_appr * float(np.linalg.norm(tip - hover)) - w_yaw * yaw_err
+        # 11/29 12차: 정렬 오차 15~16°(기준 10°)에서 행동 0으로 멈춘 정책 2건 → 정렬 가중치 따로 (기본은 w_yaw 그대로)
+        w_appr_yaw = float(rc.get("w_approach_yaw", w_yaw))
+        terms["r_dense"] = -w_appr * float(np.linalg.norm(tip - hover)) - w_appr_yaw * yaw_err
     elif stage == Stage.GRASP:
         w_grasp = float(rc.get("w_grasp_dist", W_GRASP_DIST))
         w_close_far = float(rc.get("w_close_far", W_CLOSE_FAR))

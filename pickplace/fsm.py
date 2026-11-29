@@ -73,6 +73,8 @@ class StageTracker:
         self.grasp_max_dist = float(fsm["grasp_max_dist_m"])
         self.open_min = float(fsm["gripper_open_min"])
         self.place_clear = float(fsm["place_clear_m"])
+        # 11/29: 카메라 추정 EMA 계수 (1.0 = 필터 없음). DR 노이즈 3 mm/Step을 정책이 그대로 쫓아서 APPROACH에서 정체
+        self.ema_alpha = float(fsm.get("camera_ema_alpha", 1.0))
         self.roll_offset = float(fsm["wrist_roll_yaw_offset_rad"])
         self.open_rad = float(adv["gripper"]["open_rad"])
         self.closed_rad = float(adv["gripper"]["closed_rad"])
@@ -105,9 +107,11 @@ class StageTracker:
         if grasped and self._grasp_offset is not None:
             self.cube_xyz_est = tip + self._grasp_offset
         elif sig.cube_xy is not None:
-            self.cube_xyz_est = np.asarray(
-                [sig.cube_xy[0], sig.cube_xy[1], self.surface_z + self.half]
-            )
+            meas = np.asarray([sig.cube_xy[0], sig.cube_xy[1], self.surface_z + self.half])
+            if self._have_estimate and self.ema_alpha < 1.0:
+                self.cube_xyz_est = self.cube_xyz_est + self.ema_alpha * (meas - self.cube_xyz_est)
+            else:
+                self.cube_xyz_est = meas                 # 첫 검출은 그대로
             self._have_estimate = True
             if sig.cube_yaw is not None:
                 self.cube_yaw_est = float(sig.cube_yaw)

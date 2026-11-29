@@ -268,3 +268,32 @@ def test_opening_gripper_in_lift_or_transport_returns_to_grasp(to_transport):
         assert run(tr, sig(tip, HOLD_RAD, True, cube_xy=None), HYST) == Stage.TRANSPORT
     assert run(tr, sig(tip, OPEN, False, cube_xy=CUBE), HYST - 1) != Stage.GRASP   # hysteresis 전엔 유지
     assert run(tr, sig(tip, OPEN, False, cube_xy=CUBE), 1) == Stage.GRASP
+
+
+def test_camera_estimate_is_smoothed():
+    """카메라 추정 EMA (11/29: DR 노이즈 3 mm/Step에서 정책이 흔들리는 추정을 쫓음). 첫 검출은 그대로."""
+    cfg = {**CFG, "fsm": {**CFG["fsm"], "camera_ema_alpha": 0.3}}
+    tr = StageTracker(cfg)
+    far = [0.25, -0.05, SURF + H + 0.05]
+    tr.update(sig(far, cube_xy=CUBE))
+    np.testing.assert_allclose(tr.cube_xyz_est[:2], CUBE)
+    rng = np.random.default_rng(0)
+    est = []
+    for _ in range(300):
+        tr.update(sig(far, cube_xy=CUBE + rng.normal(0.0, 0.003, 2)))
+        est.append(tr.cube_xyz_est[:2].copy())
+    assert np.std(np.asarray(est) - CUBE) < 0.0018        # 원래 3 mm → α=0.3이면 약 1.3 mm
+    # 큐브가 옮겨지면 몇 Step 안에 따라감
+    moved = CUBE + [0.02, 0.0]
+    for _ in range(15):
+        tr.update(sig(far, cube_xy=moved))
+    np.testing.assert_allclose(tr.cube_xyz_est[:2], moved, atol=0.0005)
+
+
+def test_camera_ema_default_is_off():
+    cfg = {**CFG, "fsm": {k: v for k, v in CFG["fsm"].items() if k != "camera_ema_alpha"}}
+    tr = StageTracker(cfg)
+    far = [0.25, -0.05, SURF + H + 0.05]
+    tr.update(sig(far, cube_xy=CUBE))
+    tr.update(sig(far, cube_xy=CUBE + [0.01, 0.0]))
+    np.testing.assert_allclose(tr.cube_xyz_est[:2], CUBE + [0.01, 0.0])

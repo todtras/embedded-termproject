@@ -256,3 +256,15 @@ def test_grasp_stays_while_servo_moves_slightly():
         tr.update(sig(tip, angle, True, cube_xy=None))
         assert tr.grasped
         np.testing.assert_allclose(tr.cube_xyz_est, tip + offset)
+
+
+@pytest.mark.parametrize("to_transport", [False, True])
+def test_opening_gripper_in_lift_or_transport_returns_to_grasp(to_transport):
+    """LIFT/TRANSPORT 중 그리퍼를 열어 놓치면 GRASP로 복귀 (10차 학습: 열어서 놓친 뒤 LIFT에 갇혀 큐브를 밀어냄)."""
+    tr = StageTracker(CFG)
+    to_lift(tr)
+    tip = [*CUBE, SURF + H + 0.03]
+    if to_transport:
+        assert run(tr, sig(tip, HOLD_RAD, True, cube_xy=None), HYST) == Stage.TRANSPORT
+    assert run(tr, sig(tip, OPEN, False, cube_xy=CUBE), HYST - 1) != Stage.GRASP   # hysteresis 전엔 유지
+    assert run(tr, sig(tip, OPEN, False, cube_xy=CUBE), 1) == Stage.GRASP

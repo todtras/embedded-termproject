@@ -166,9 +166,15 @@ class StageTracker:
         self._update_estimate(sig, grasped)
         self.grasped = grasped
 
-        # 놓침: LIFT~PLACE 중 닫기 명령인데 개도가 완전 닫힘까지 감 → GRASP로 복귀
+        # 놓침 → GRASP로 복귀
         if Stage.LIFT <= self.stage <= Stage.PLACE:
-            dropped = sig.grip_close_cmd and self.grip_open < self.hold_min
+            # 11/29: LIFT/TRANSPORT는 "잡음이 풀림"(열기 명령 포함)이면 놓침. 예전엔 닫기 명령 + 완전 닫힘만 봐서
+            # 정책이 그리퍼를 열어 놓치면 LIFT에 갇혔다 (10차 학습: 큐브를 작업 영역 밖으로 밀어냄).
+            # PLACE는 여는 게 정상 동작이라 예전 조건(닫기 명령인데 완전 닫힘) 유지.
+            if self.stage <= Stage.TRANSPORT:
+                dropped = not grasped
+            else:
+                dropped = sig.grip_close_cmd and self.grip_open < self.hold_min
             self._drop_counter = self._drop_counter + 1 if dropped else 0
             if self._drop_counter >= self.hysteresis:
                 self.stage = Stage.GRASP

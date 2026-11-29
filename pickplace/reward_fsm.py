@@ -113,7 +113,11 @@ def compute_reward(stage: int, prev_stage: int, truth: dict, success: bool,
         terms["r_dense"] = (-w_dist * max(0.0, bottom)
                             - w_pl * goal_dist              # 11/28: 목표 밖에 떨어뜨리는 것도 벌점
                             - w_inc * (1.0 - float(truth["grip_open"])) * near_floor
-                            - w_inc * float(truth["any_gripper_contact"]) * near_floor)
+                            - w_inc * float(truth["any_gripper_contact"]) * near_floor
+                            # 11/29 12차: 중심 거리만으로는 경계 1~1.5 mm 밖에 놓는 걸 못 고침 (회전한 큐브는 허용이 7~9 mm)
+                            # → 바닥 근처인데 네 모서리가 목표 밖이면 미완료 벌점 (성공 판정과 같은 기준)
+                            - w_inc * near_floor * (not cube_in_goal(cube, float(truth["cube_yaw"]), goal, h,
+                                                                     float(cfg["advanced"]["goal_half_m"]))))
     elif stage == Stage.HOLD:
         # 11/28 6차: HOLD 진입은 FSM(실물 신호)만 보므로 목표 밖에 떨어뜨려도 들어온다. 예전엔 그래도 +1/step이라
         # 남은 ~540 Step 동안 +540 > 성공 +100 → "아무 데나 떨어뜨리고 버티기"를 배웠다.

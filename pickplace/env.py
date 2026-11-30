@@ -20,6 +20,8 @@ import mujoco
 import numpy as np
 import yaml
 
+from . import reward_baseline, reward_fsm
+from .success import SuccessJudge
 from .fsm import Signals, Stage, StageTracker, grip_open_ratio
 from .observation import build_observation, observation_space
 
@@ -47,22 +49,6 @@ def _id(model: mujoco.MjModel, kind: Any, name: str) -> int:
     return object_id
 
 
-def zero_reward(stage, prev_stage, truth, success, failure, cfg):
-    """Placeholder until reward_fsm.py / reward_baseline.py are plugged in."""
-    return 0.0, {}
-
-
-class _NoSuccess:
-    """Placeholder until B's success.SuccessJudge is plugged in."""
-    lifted_flag = False
-    hold_count = 0
-
-    def __init__(self, cfg): ...
-    def reset(self) -> None: ...
-    def update(self, truth: dict) -> bool:
-        return False
-
-
 class PickPlaceEnv(gym.Env):
     metadata = {"render_modes": ["rgb_array"], "render_fps": 20}
 
@@ -86,8 +72,9 @@ class PickPlaceEnv(gym.Env):
         with self.config_path.open("r", encoding="utf-8") as stream:
             self.cfg = yaml.safe_load(stream) or {}
         task, adv = self.cfg["task"], self.cfg["advanced"]
-        self._reward_function = reward_function or zero_reward
-        self._judge = (success_judge_cls or _NoSuccess)(self.cfg)
+        rewards = {"fsm": reward_fsm.compute_reward, "baseline": reward_baseline.compute_reward}
+        self._reward_function = reward_function or rewards[self.cfg.get("training", {}).get("reward", "fsm")]
+        self._judge = (success_judge_cls or SuccessJudge)(self.cfg)
 
         self.model = mujoco.MjModel.from_xml_path(str(self.model_path))
         self.data = mujoco.MjData(self.model)

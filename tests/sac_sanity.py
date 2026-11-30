@@ -26,7 +26,8 @@ from stable_baselines3.common.callbacks import BaseCallback, CheckpointCallback
 from stable_baselines3.common.type_aliases import ReplayBufferSamples
 
 from pickplace.fsm import NUM_STAGES, Stage
-from tests.check_reward_fsm import make_env
+from pickplace.env import PickPlaceEnv
+from pickplace.evaluate import evaluate
 
 
 class StageRateCallback(BaseCallback):
@@ -79,26 +80,6 @@ def apply_overrides(cfg: dict, items: list[str]) -> None:
         for name in parents:
             node = node[name]
         node[leaf] = yaml.safe_load(value)
-
-
-def evaluate(model, env, seeds=range(10)) -> dict:
-    """결정적 정책으로 seed 0~9 평가 (팀가이드 평가 Seed와 같음)."""
-    rows = []
-    for seed in seeds:
-        obs, _ = env.reset(seed=seed)
-        ret, done = 0.0, False
-        while not done:
-            action, _ = model.predict(obs, deterministic=True)
-            obs, r, term, trunc, info = env.step(action)
-            ret += r
-            done = term or trunc
-        rows.append({"seed": seed, "return": ret, "max_stage": info["max_stage"],
-                     "success": bool(info["success"]), "drops": info["drops"],
-                     "failure_reason": info["failure_reason"]})
-    ms = np.array([r["max_stage"] for r in rows])
-    return {"success": int(sum(r["success"] for r in rows)), "episodes": len(rows),
-            "reach": {Stage(k).name: float(np.mean(ms >= k)) for k in range(NUM_STAGES)},
-            "mean_return": float(np.mean([r["return"] for r in rows])), "rows": rows}
 
 
 class DemoMixReplayBuffer(ReplayBuffer):
@@ -218,6 +199,7 @@ class ScriptedStartWrapper(gym.Wrapper):
 
 def main() -> None:
     parser = argparse.ArgumentParser()
+    parser.add_argument("--reward", choices=["baseline", "fsm"], default="fsm")
     parser.add_argument("--steps", type=int, default=30000)
     parser.add_argument("--every", type=int, default=5000)
     parser.add_argument("--checkpoint", type=int, default=100_000)
@@ -241,6 +223,7 @@ def main() -> None:
 
     base = Path(__file__).absolute().parents[1] / "config.yaml"
     cfg = yaml.safe_load(base.read_text(encoding="utf-8"))
+    cfg["training"]["reward"] = args.reward
     apply_overrides(cfg, args.set)
     config_copy = out / "config.yaml"
     config_copy.write_text(yaml.safe_dump(cfg, allow_unicode=True, sort_keys=False), encoding="utf-8")
@@ -254,7 +237,7 @@ def main() -> None:
                 "demo_ratio": args.demo_ratio, "curriculum": args.curriculum}
     print(f"commit={commit} overrides={args.set}", flush=True)
 
-    base_env = make_env(str(config_copy))
+    base_env = PickPlaceEnv(config_path=str(config_copy))
     env = ScriptedStartWrapper(base_env, args.curriculum, args.seed) if args.curriculum > 0 else base_env
     model = SAC("MlpPolicy", env, learning_rate=3e-4, buffer_size=1_000_000, learning_starts=2000,
                 batch_size=256, gamma=0.99, tau=0.005, ent_coef="auto", train_freq=1, gradient_steps=1,
@@ -276,7 +259,7 @@ def main() -> None:
     model.learn(total_timesteps=args.steps, callback=callbacks)
     model.save(out / "policy_final.zip")
 
-    result = evaluate(model, make_env(str(config_copy)))
+    result = evaluate(model, PickPlaceEnv(config_path=str(config_copy)))
     (out / "eval_seed0-9.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"EVAL seed0-9: success {result['success']}/10 reach={result['reach']} "
           f"mean_return={result['mean_return']:+.1f}", flush=True)

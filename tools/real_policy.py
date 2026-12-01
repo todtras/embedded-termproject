@@ -1,0 +1,349 @@
+"""학습한 정책을 실물에서 돌리는 도구 (담당 A, 12/2 정책 시험용).
+
+시뮬 env.step()과 **같은 순서·같은 코드**로 관측 → 정책 → EEF 목표 누적 → IK → 관절 명령을 만든다.
+관측(observation.py), FSM(fsm.py), IK·FK(env의 시뮬 모델)를 그대로 import 하므로 시뮬과 어긋날 곳은
+입력(관절각, 카메라 큐브 위치·yaw)과 출력(서보)뿐이다.
+
+C의 policy_node가 준비되면 그쪽을 쓰고, 안 되면 이 스크립트로 시험한다. 토픽은 팀가이드 2장 규격 그대로:
+  입력  /real/joint_states (JointState, name으로 매칭), /cube/pose (PoseStamped, base_link, yaw 쿼터니언),
+        /cube/detected (Bool)
+  출력  /joint_targets (JointState, 6관절 name + position)  ← --live 일 때만
+
+사용
+  1) 시뮬 검증 (ROS 불필요):  python tools/real_policy.py sim --policy <zip>
+       → 이 스크립트의 제어 경로로 시뮬 로봇을 움직여 seed 0~9 성공 수 (env.step 평가와 같아야 함)
+  2) 그림자 모드 (실물, 서보에 안 보냄):  python tools/real_policy.py run --policy <zip>
+       → 손으로 큐브를 옮겨 보며 단계·행동이 말이 되는지 확인. 기본값이 그림자 모드.
+  3) 실제 실행:  python tools/real_policy.py run --policy <zip> --live --go-home
+       → 시작 자세로 천천히 이동 후, y/N 확인하고 정책 실행. Ctrl+C = 즉시 명령 중단(마지막 목표 유지).
+매 Step 기록: runs/real_logs/policy_<시각>.csv (단계, 관절, 손끝, 큐브 추정, 행동, 명령)
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).absolute().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from pickplace.env import GRIPPER, ROBOT_JOINT_NAMES, WRIST_ROLL, PickPlaceEnv  # noqa: E402
+from pickplace.fsm import Signals, Stage, StageTracker  # noqa: E402
+from pickplace.observation import build_observation  # noqa: E402
+
+STEP_S = 0.05            # 정책 주기 50 ms (시뮬 frame_skip 25 × 2 ms)
+STALE_S = 0.2            # 이보다 오래된 큐브 pose는 미검출로 본다 (팀가이드 2장)
+
+
+class PolicyController:
+    """관절각 + 카메라 값 → 관절 명령. ROS와 무관한 핵심 (시뮬 검증과 실물이 같이 쓴다)."""
+
+    def __init__(self, policy_path: str, config_path: str | None = None,
+                 grip_closed_cmd: float | None = None, grip_open_cmd: float | None = None) -> None:
+        from stable_baselines3 import SAC
+        # 시뮬 모델은 FK·IK 계산용으로만 쓴다 (물리 Step 안 함)
+        self.kin = PickPlaceEnv(config_path=config_path)
+        self.cfg = self.kin.cfg
+        self.model = SAC.load(policy_path, device="cpu")
+        self.tracker = StageTracker(self.cfg)
+        self.grip_open_cmd = self.kin._open_rad if grip_open_cmd is None else float(grip_open_cmd)
+        self.grip_closed_cmd = self.kin._closed_rad if grip_closed_cmd is None else float(grip_closed_cmd)
+        self.eef_target = np.zeros(3)
+        self.roll_target = 0.0
+        self.grip_close_cmd = False
+        self.steps = 0
+
+    # -------------------------------------------------- kinematics (시뮬 모델)
+    def _set_q(self, q: np.ndarray) -> None:
+        import mujoco
+        k = self.kin
+        k.data.qpos[k._qpos_adr] = q
+        mujoco.mj_kinematics(k.model, k.data)
+
+    def tip_xyz(self, q: np.ndarray) -> np.ndarray:
+        self._set_q(q)
+        return self.kin.grasp_point_position()
+
+    def eef_xyz(self, q: np.ndarray) -> np.ndarray:
+        self._set_q(q)
+        return self.kin.eef_position()
+
+    def home_q(self, q_now: np.ndarray) -> np.ndarray:
+        """시뮬 reset과 같은 시작 자세: home_eef_xyz, roll 0, 그리퍼 열림."""
+        k = self.kin
+        self._set_q(q_now)
+        q3 = q_now[:3].copy()
+        for _ in range(4):
+            q3, err = k._solve_ik(k._home_eef, q3)
+        if err > 1.0e-3:
+            raise RuntimeError(f"home 자세 IK 실패 ({err * 1000:.1f} mm)")
+        return np.array([*q3, k._wrist_flex_for(q3[1], q3[2]), 0.0, self.grip_open_cmd])
+
+    # -------------------------------------------------- episode
+    def reset(self, q: np.ndarray) -> None:
+        """env.reset과 같이: EEF 목표 = 현재 EEF, roll 목표 = 현재 roll, 그리퍼 열기 명령."""
+        self.tracker.reset()
+        self.eef_target = self.eef_xyz(q)
+        self.roll_target = float(q[WRIST_ROLL])
+        self.grip_close_cmd = False
+        self.steps = 0
+
+    def signals(self, q: np.ndarray, cube_xy, cube_yaw) -> Signals:
+        visible = not self.tracker.grasped          # 잡는 동안은 카메라를 안 믿음 (시뮬과 같음)
+        return Signals(q=np.asarray(q, dtype=np.float64), tip_xyz=self.tip_xyz(q),
+                       cube_xy=None if (cube_xy is None or not visible) else np.asarray(cube_xy, dtype=np.float64),
+                       cube_yaw=None if (cube_yaw is None or not visible) else float(cube_yaw),
+                       grip_close_cmd=self.grip_close_cmd)
+
+    def step(self, q: np.ndarray, cube_xy, cube_yaw) -> dict:
+        """한 Step: FSM 갱신 → 관측 → 정책 → 명령. env.step에서 '물리 Step 뒤'와 '다음 행동'을 합친 것."""
+        k = self.kin
+        sig = self.signals(q, cube_xy, cube_yaw)
+        stage = int(self.tracker.update(sig))
+        obs = build_observation(sig, self.tracker, self.cfg)
+        action, _ = self.model.predict(obs, deterministic=True)
+        action = np.clip(np.asarray(action, dtype=np.float64), -1.0, 1.0)
+
+        # 이하 env.step과 같은 식
+        prev = self.eef_target.copy()
+        target = np.clip(prev + action[:3] * k._action_scale, k._eef_low, k._eef_high)
+        self._set_q(q)
+        current = np.asarray(q[:3], dtype=np.float64)
+        q3, err = k._solve_ik(target, current)
+        rejected = err > k._max_accepted_ik_error
+        if rejected:
+            target = prev
+            q3, _ = k._solve_ik(target, current)
+        self.eef_target = target
+        q3 = np.clip(q3, current - k._max_joint_delta, current + k._max_joint_delta)
+        lo, hi = k._jnt_range[WRIST_ROLL]
+        self.roll_target = float(np.clip(self.roll_target + action[3] * k._roll_scale, lo, hi))
+        self.grip_close_cmd = bool(action[4] > 0.0)
+        command = np.array([*q3, k._wrist_flex_for(q3[1], q3[2]), self.roll_target,
+                            self.grip_closed_cmd if self.grip_close_cmd else self.grip_open_cmd])
+        self.steps += 1
+        return {"stage": stage, "stage_name": Stage(stage).name, "obs": obs, "action": action,
+                "command": command, "tip": sig.tip_xyz, "cube_est": self.tracker.cube_xyz_est.copy(),
+                "grasped": bool(self.tracker.grasped), "grip_open": float(self.tracker.grip_open),
+                "ik_error": float(err), "ik_rejected": bool(rejected)}
+
+
+# ====================================================================== 기록
+class StepLog:
+    COLS = (["t", "stage", "grasped", "grip_open", "ik_err_mm", "cube_seen"]
+            + [f"q_{n}" for n in ROBOT_JOINT_NAMES] + ["tip_x", "tip_y", "tip_z", "est_x", "est_y", "est_z"]
+            + [f"a{i}" for i in range(5)] + [f"cmd_{n}" for n in ROBOT_JOINT_NAMES] + ["cube_x", "cube_y", "cube_yaw"])
+
+    def __init__(self, out_dir: str) -> None:
+        d = Path(out_dir)
+        d.mkdir(parents=True, exist_ok=True)
+        self.path = d / f"policy_{time.strftime('%H%M%S')}.csv"
+        self.f = self.path.open("w", newline="", encoding="utf-8")
+        self.w = csv.writer(self.f)
+        self.w.writerow(self.COLS)
+
+    def write(self, t: float, q, out: dict, cube_xy, cube_yaw) -> None:
+        cx = ("", "") if cube_xy is None else (f"{cube_xy[0]:.4f}", f"{cube_xy[1]:.4f}")
+        self.w.writerow([f"{t:.3f}", out["stage_name"], int(out["grasped"]), f"{out['grip_open']:.3f}",
+                         f"{out['ik_error'] * 1000:.1f}", int(cube_xy is not None),
+                         *(f"{v:.4f}" for v in q), *(f"{v:.4f}" for v in out["tip"]),
+                         *(f"{v:.4f}" for v in out["cube_est"]), *(f"{v:+.3f}" for v in out["action"]),
+                         *(f"{v:.4f}" for v in out["command"]), *cx,
+                         "" if cube_yaw is None else f"{cube_yaw:.4f}"])
+        self.f.flush()
+
+    def close(self) -> None:
+        self.f.close()
+
+
+# ====================================================================== 시뮬 검증
+def cmd_sim(args) -> None:
+    """시뮬 로봇을 '실물'처럼 취급: 관절각·카메라 값만 읽고, 명령을 ctrl에 넣어 물리 Step.
+    env.step 평가와 성공 수가 같으면 이 제어 경로가 학습 때와 같다는 뜻."""
+    import mujoco
+    from tests.check_reward_fsm import StandInJudge
+    ctl = PolicyController(args.policy, args.config)
+    robot = PickPlaceEnv(config_path=args.config, domain_rand=args.dr)
+    ok = 0
+    for seed in args.seeds:
+        robot.reset(seed=seed)
+        judge = StandInJudge(robot.cfg)
+        judge.env = robot
+        judge.reset()
+        q = robot.data.qpos[robot._qpos_adr].copy()
+        ctl.reset(q)
+        queue = [robot.data.ctrl[robot._act].copy()] * (robot._action_delay + 1)   # DR 서보 지연 (env와 같음)
+        success = False
+        stage = 0
+        for _ in range(robot._max_steps):
+            q = robot.data.qpos[robot._qpos_adr].copy()
+            cube = robot.cube_position()
+            out = ctl.step(q, robot._camera_xy(cube), robot.cube_yaw())
+            stage = max(stage, out["stage"])
+            queue = (queue + [out["command"]])[-(robot._action_delay + 1):]
+            robot.data.ctrl[robot._act] = queue[0]
+            for _ in range(robot._frame_skip):
+                mujoco.mj_step(robot.model, robot.data)
+            mujoco.mj_forward(robot.model, robot.data)
+            if judge.update(robot._truth()):         # env 평가와 같은 임시 판정기
+                success = True
+                break
+        ok += int(success)
+        print(f"seed {seed}: {'성공' if success else '실패'}  최고 단계 {Stage(stage).name}", flush=True)
+    print(f"{ok}/{len(args.seeds)} 성공 (real_policy 제어 경로, DR {'켬' if args.dr else '끔'})")
+
+
+# ====================================================================== 실물 (ROS 2)
+def _yaw_from_quat(o) -> float:
+    return float(np.arctan2(2.0 * (o.w * o.z + o.x * o.y), 1.0 - 2.0 * (o.y * o.y + o.z * o.z)))
+
+
+def cmd_run(args) -> None:
+    try:
+        import rclpy
+        from geometry_msgs.msg import PoseStamped
+        from rclpy.node import Node
+        from sensor_msgs.msg import JointState
+        from std_msgs.msg import Bool
+    except ImportError:
+        sys.exit("rclpy가 없습니다. ROS 2 환경(source install/setup.bash)에서 실행하세요.")
+
+    ctl = PolicyController(args.policy, args.config, grip_closed_cmd=args.grip_closed_cmd,
+                           grip_open_cmd=args.grip_open_cmd)
+    rclpy.init()
+    node = Node("real_policy")
+    st = {"q": None, "pose": None, "pose_t": 0.0, "detected": True}
+
+    def on_js(msg) -> None:
+        pos = dict(zip(msg.name, msg.position))
+        if all(n in pos for n in ROBOT_JOINT_NAMES):
+            st["q"] = np.asarray([pos[n] for n in ROBOT_JOINT_NAMES], dtype=np.float64)
+
+    def on_pose(msg) -> None:
+        st["pose"] = (msg.pose.position.x, msg.pose.position.y, _yaw_from_quat(msg.pose.orientation))
+        st["pose_t"] = time.monotonic()      # 받은 시각 기준 (PC 시계 차이 문제를 피함)
+
+    def on_det(msg) -> None:
+        st["detected"] = bool(msg.data)
+
+    node.create_subscription(JointState, "/real/joint_states", on_js, 10)
+    node.create_subscription(PoseStamped, args.pose_topic, on_pose, 10)
+    node.create_subscription(Bool, "/cube/detected", on_det, 10)
+    pub = node.create_publisher(JointState, "/joint_targets", 10)
+
+    def spin(sec: float) -> None:
+        end = time.monotonic() + sec
+        while time.monotonic() < end:
+            rclpy.spin_once(node, timeout_sec=0.002)
+
+    def publish(q6) -> None:
+        msg = JointState()
+        msg.header.stamp = node.get_clock().now().to_msg()
+        msg.name = list(ROBOT_JOINT_NAMES)
+        msg.position = [float(v) for v in q6]
+        pub.publish(msg)
+
+    def cube_now():
+        fresh = st["pose"] is not None and (time.monotonic() - st["pose_t"]) <= STALE_S
+        if not (fresh and st["detected"]):
+            return None, None
+        x, y, yaw = st["pose"]
+        return np.array([x, y]), yaw
+
+    print("관절각·큐브 pose 기다리는 중...", flush=True)
+    t0 = time.monotonic()
+    while st["q"] is None or cube_now()[0] is None:
+        spin(0.1)
+        if time.monotonic() - t0 > 10.0:
+            print(f"  10초 동안 못 받음: joint_states {'OK' if st['q'] is not None else '없음'}, "
+                  f"cube pose {'OK' if cube_now()[0] is not None else '없음/오래됨'}", flush=True)
+            t0 = time.monotonic()
+    xy, yaw = cube_now()
+    tip = ctl.tip_xyz(st["q"])
+    print(f"시작: 관절 {np.round(st['q'], 3)}\n      손끝 FK {np.round(tip * 1000, 1)} mm, "
+          f"큐브 ({xy[0] * 1000:.1f}, {xy[1] * 1000:.1f}) mm yaw {np.degrees(yaw):.1f}°", flush=True)
+
+    if args.live:
+        if args.go_home:
+            home = ctl.home_q(st["q"])
+            print(f"시작 자세로 {args.home_seconds:.0f}초 동안 이동: {np.round(home, 3)}")
+            if input("움직입니다. 계속? [y/N] ").strip().lower() != "y":
+                sys.exit("취소")
+            start = st["q"].copy()
+            n = max(1, int(args.home_seconds / STEP_S))
+            for i in range(1, n + 1):
+                publish(start + (home - start) * i / n)
+                spin(STEP_S)
+            spin(1.0)
+        if input("정책을 실행합니다 (Ctrl+C = 멈춤). 계속? [y/N] ").strip().lower() != "y":
+            sys.exit("취소")
+    else:
+        print("그림자 모드: /joint_targets에 보내지 않음. 큐브·팔을 손으로 옮기며 단계·행동을 확인하세요.")
+
+    log = StepLog(args.out)
+    ctl.reset(st["q"])
+    last_stage = -1
+    t_start = time.monotonic()
+    next_t = t_start
+    try:
+        for _ in range(args.max_steps):
+            next_t += STEP_S
+            q = st["q"].copy()
+            cube_xy, cube_yaw = cube_now()
+            out = ctl.step(q, cube_xy, cube_yaw)
+            if args.live:
+                publish(out["command"])
+            log.write(time.monotonic() - t_start, q, out, cube_xy, cube_yaw)
+            if out["stage"] != last_stage or ctl.steps % 20 == 0:
+                est = out["cube_est"] * 1000
+                print(f"[{ctl.steps:4d}] {out['stage_name']:<9} 잡음={int(out['grasped'])} 개도={out['grip_open']:.2f} "
+                      f"손끝={np.round(out['tip'] * 1000, 0)} 추정큐브=({est[0]:.0f},{est[1]:.0f}) "
+                      f"행동={np.round(out['action'], 2)} 카메라={'O' if cube_xy is not None else 'X'}"
+                      f"{' IK거부' if out['ik_rejected'] else ''}", flush=True)
+                last_stage = out["stage"]
+            if out["stage"] == Stage.HOLD and args.stop_at_hold:
+                print("HOLD 도달 → 종료")
+                break
+            spin(max(0.0, next_t - time.monotonic()))
+            if time.monotonic() - next_t > 0.025:
+                node.get_logger().warn(f"주기 밀림 {1000 * (time.monotonic() - next_t):.0f} ms")
+    except KeyboardInterrupt:
+        print("\nCtrl+C: 명령 중단 (마지막 목표 유지)")
+    finally:
+        log.close()
+        print(f"기록: {log.path}")
+        node.destroy_node()
+        rclpy.shutdown()
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = p.add_subparsers(dest="cmd", required=True)
+    s = sub.add_parser("sim", help="시뮬 로봇으로 이 제어 경로 검증 (ROS 불필요)")
+    s.add_argument("--policy", required=True)
+    s.add_argument("--config", default=None, help="기본: 저장소 config.yaml (학습 폴더의 config.yaml 권장)")
+    s.add_argument("--seeds", type=int, nargs="*", default=list(range(10)))
+    s.add_argument("--dr", action="store_true", help="시뮬 로봇에 도메인 랜덤화 켜기")
+    r = sub.add_parser("run", help="실물 (ROS 2). 기본은 그림자 모드")
+    r.add_argument("--policy", required=True)
+    r.add_argument("--config", default=None, help="학습 폴더의 config.yaml 권장 (FSM 값이 학습 때와 같게)")
+    r.add_argument("--live", action="store_true", help="/joint_targets로 실제 명령 보내기")
+    r.add_argument("--go-home", action="store_true", help="시작 전에 시뮬 reset 자세로 천천히 이동 (--live 필요)")
+    r.add_argument("--home-seconds", type=float, default=4.0)
+    r.add_argument("--max-steps", type=int, default=600, help="600 = 30초 (시뮬 에피소드 길이)")
+    r.add_argument("--stop-at-hold", action="store_true")
+    r.add_argument("--pose-topic", default="/cube/pose")
+    r.add_argument("--grip-open-cmd", type=float, default=0.80, help="실물 그리퍼 열림 명령 (6주차 0.80)")
+    r.add_argument("--grip-closed-cmd", type=float, default=0.00, help="실물 그리퍼 닫힘 명령 (6주차 0.00)")
+    r.add_argument("--out", default=str(ROOT / "runs" / "real_logs"))
+    args = p.parse_args()
+    {"sim": cmd_sim, "run": cmd_run}[args.cmd](args)
+
+
+if __name__ == "__main__":
+    main()

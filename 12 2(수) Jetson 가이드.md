@@ -2,8 +2,15 @@
 
 기준 문서: `12 2(수) 실물 실습 가이드.md`, 9주차 진행가이드 7장
 
-Jetson은 **9주차 `arm_io` 하나만** 실행합니다 (`/dev/ttyACM0` 독점).
-저장소 받기, pip 설치, 카메라, 측정·정책 스크립트는 모두 실습실 PC에서 합니다 (`12 2(수) PC 가이드.md`).
+Jetson은 **9주차 `arm_io`**(`/dev/ttyACM0` 독점)와 **카메라(CSI, Jetson에 연결됨)**를 실행합니다.
+측정·정책 스크립트는 실습실 PC에서 합니다 (`12 2(수) PC 가이드.md`).
+
+| 터미널 | 실행 | 비고 |
+|---|---|---|
+| 1 | `arm_io` | 계속 실행 |
+| 2 | 확인·토크 조작 | |
+| 3 | 카메라 `/top_cam` (7주차) | 계속 실행 |
+| 4 | C의 큐브 인식 → `/cube/pose` | 계속 실행. Jetson에서 돌리기 권장 (영상 대신 좌표만 네트워크로) |
 
 ---
 
@@ -105,12 +112,54 @@ ros2 service call /robot/set_torque std_srvs/srv/SetBool "{data: false}"
 ros2 topic info /joint_targets       # Publisher 1개 이하
 ```
 
-## 3. 정리
+## 3. 터미널 3 — 카메라 `/top_cam` (7주차 `top_camera_publisher`)
+
+CSI 카메라(`vision.yaml`: `source: csi`, 640×480, 20 Hz)를 읽어 `/top_cam`으로 발행합니다. YOLO는 안 씁니다.
+
+`~/week7`이 남아 있으면:
+```bash
+cd ~/week7
+source ~/ros2_base/install/setup.bash
+source ~/week7/install/setup.bash
+export ROS_DOMAIN_ID=12 ROS_LOCALHOST_ONLY=0 RMW_IMPLEMENTATION=rmw_fastrtps_cpp
+ros2 run week07_vision_control top_camera_publisher
+```
+
+`~/week7`이 지워졌으면 — 저장소의 `jetson/week07_vision_control/`(7주차 제공 패키지 그대로)로 빌드:
+```bash
+cd ~/embedded-termproject && git pull            # 0-1에서 받은 저장소
+mkdir -p ~/week7
+cp -r ~/embedded-termproject/jetson/week07_vision_control ~/week7/
+cd ~/week7
+source ~/ros2_base/install/setup.bash
+python3 -c "import cv2, cv_bridge, yaml; print('GStreamer' , 'YES' in cv2.getBuildInformation().split('GStreamer')[1][:40])"
+colcon build --symlink-install --base-paths ./week07_vision_control --packages-select week07_vision_control
+source ~/week7/install/setup.bash
+export ROS_DOMAIN_ID=12 ROS_LOCALHOST_ONLY=0 RMW_IMPLEMENTATION=rmw_fastrtps_cpp
+ros2 run week07_vision_control top_camera_publisher
+```
+- 정상 로그: `Publishing Topcam on /top_cam (640x480, bgr8)`
+- 확인 (터미널 2 또는 PC): `ros2 topic hz /top_cam` → 약 20 Hz
+- `Topcam frame read failed`면 카메라 케이블, `ls /dev/video*`, 다른 프로그램이 카메라를 쓰는지 (7주차 `yolo_pose_live.py` 등 끄기)
+- `GStreamer False`면 CSI를 못 엶 → 시스템 OpenCV(`/usr/bin/python3`)로 실행되는지 확인 (venv에서 pip `opencv-python`이 덮어쓰면 GStreamer 없음)
+
+## 4. 터미널 4 — 큐브 인식 `/cube/pose` (C 담당)
+
+C의 `cube_detector`(호모그래피 보정 포함)는 아직 저장소에 없습니다. **C가 Jetson에서 실행 명령을 채울 것.**
+```bash
+# [ENV] 후
+#   예) ros2 run <C 패키지> cube_detector
+```
+- 출력: `/cube/pose`(PoseStamped, frame `base_link`, x·y 미터, yaw 쿼터니언), `/cube/detected`(Bool)
+- PC에서 확인: `ros2 topic echo /cube/pose --once`, `ros2 topic hz /cube/pose`
+- PC에서 돌려도 되지만 그러면 `/top_cam` 영상(640×480×3 × 20 Hz ≈ 18 MB/s)이 네트워크로 갑니다. 유선이면 버티지만 지연이 늘어 지연 측정·정책에 불리 → **Jetson 권장**
+
+## 5. 정리
 
 ```bash
 ros2 service call /robot/set_torque std_srvs/srv/SetBool "{data: false}"   # 팔 받치고
 ```
-터미널 1 `arm_io` Ctrl+C → 로봇 전원 OFF.
+터미널 4 → 3 → 1 순서로 Ctrl+C → 로봇 전원 OFF.
 
 ## 막혔을 때
 

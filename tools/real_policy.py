@@ -15,6 +15,7 @@ C의 policy_node가 준비되면 그쪽을 쓰고, 안 되면 이 스크립트�
   2) 그림자 모드 (실물, 서보에 안 보냄):  python tools/real_policy.py run --policy <zip>
        → 손으로 큐브를 옮겨 보며 단계·행동이 말이 되는지 확인. 기본값이 그림자 모드.
   3) 실제 실행:  python tools/real_policy.py run --policy <zip> --live --go-home
+  4) 대비책:     python tools/real_policy.py run --scripted [--live --go-home]   (학습 정책 대신 규칙 기반)
        → 시작 자세로 천천히 이동 후, y/N 확인하고 정책 실행. Ctrl+C = 즉시 명령 중단(마지막 목표 유지).
 매 Step 기록: runs/real_logs/policy_<시각>.csv (단계, 관절, 손끝, 큐브 추정, 행동, 명령)
 """
@@ -50,7 +51,7 @@ class PolicyController:
         # 시뮬 모델은 FK·IK 계산용으로만 쓴다 (물리 Step 안 함)
         self.kin = PickPlaceEnv(config_path=config_path)
         self.cfg = self.kin.cfg
-        self.model = SAC.load(policy_path, device="cpu")
+        self.model = None if policy_path is None else SAC.load(policy_path, device="cpu")
         self.tracker = StageTracker(self.cfg)
         self.grip_open_cmd = self.kin._open_rad if grip_open_cmd is None else float(grip_open_cmd)
         self.grip_closed_cmd = self.kin._closed_rad if grip_closed_cmd is None else float(grip_closed_cmd)
@@ -105,14 +106,18 @@ class PolicyController:
                        cube_yaw=None if (cube_yaw is None or not visible) else float(cube_yaw),
                        grip_close_cmd=self.grip_close_cmd)
 
+    def act(self, obs, sig: Signals, q: np.ndarray) -> np.ndarray:
+        """행동 결정. 기본은 학습 정책; 규칙 기반 대비책(tools/real_sim.py)이 이것만 바꿔 쓴다."""
+        action, _ = self.model.predict(obs, deterministic=True)
+        return action
+
     def step(self, q: np.ndarray, cube_xy, cube_yaw) -> dict:
         """한 Step: FSM 갱신 → 관측 → 정책 → 명령. env.step에서 '물리 Step 뒤'와 '다음 행동'을 합친 것."""
         k = self.kin
         sig = self.signals(q, cube_xy, cube_yaw)
         stage = int(self.tracker.update(sig))
         obs = build_observation(sig, self.tracker, self.cfg)
-        action, _ = self.model.predict(obs, deterministic=True)
-        action = np.clip(np.asarray(action, dtype=np.float64), -1.0, 1.0)
+        action = np.clip(np.asarray(self.act(obs, sig, q), dtype=np.float64), -1.0, 1.0)
 
         # 이하 env.step과 같은 식
         prev = self.eef_target.copy()
@@ -218,8 +223,15 @@ def cmd_run(args) -> None:
     except ImportError:
         sys.exit("rclpy가 없습니다. ROS 2 환경(source install/setup.bash)에서 실행하세요.")
 
-    ctl = PolicyController(args.policy, args.config, grip_closed_cmd=args.grip_closed_cmd,
-                           grip_open_cmd=args.grip_open_cmd, grip_offset=args.grip_offset)
+    grip = dict(grip_closed_cmd=args.grip_closed_cmd, grip_open_cmd=args.grip_open_cmd, grip_offset=args.grip_offset)
+    if args.scripted:                       # 규칙 기반 대비책 (정책 없이)
+        sys.path.insert(0, str(ROOT / "tools"))
+        from scripted_controller import ScriptedController
+        ctl = ScriptedController(args.config, close_steps=args.close_steps, **grip)
+    elif args.policy:
+        ctl = PolicyController(args.policy, args.config, **grip)
+    else:
+        sys.exit("--policy <zip> 또는 --scripted 중 하나가 필요합니다.")
     rclpy.init()
     node = Node("real_policy")
     st = {"q": None, "pose": None, "pose_t": 0.0, "detected": True}
@@ -309,7 +321,8 @@ def cmd_run(args) -> None:
                 print(f"[{ctl.steps:4d}] {out['stage_name']:<9} 잡음={int(out['grasped'])} 개도={out['grip_open']:.2f} "
                       f"손끝={np.round(out['tip'] * 1000, 0)} 추정큐브=({est[0]:.0f},{est[1]:.0f}) "
                       f"행동={np.round(out['action'], 2)} 카메라={'O' if cube_xy is not None else 'X'}"
-                      f"{' IK거부' if out['ik_rejected'] else ''}", flush=True)
+                      f"{' IK거부' if out['ik_rejected'] else ''}"
+                      f"{'  규칙=' + ctl.phase if hasattr(ctl, 'phase') else ''}", flush=True)
                 last_stage = out["stage"]
             if out["stage"] == Stage.HOLD and args.stop_at_hold:
                 print("HOLD 도달 → 종료")
@@ -335,7 +348,9 @@ def main() -> None:
     s.add_argument("--seeds", type=int, nargs="*", default=list(range(10)))
     s.add_argument("--dr", action="store_true", help="시뮬 로봇에 도메인 랜덤화 켜기")
     r = sub.add_parser("run", help="실물 (ROS 2). 기본은 그림자 모드")
-    r.add_argument("--policy", required=True)
+    r.add_argument("--policy", help="학습 정책 zip (또는 --scripted)")
+    r.add_argument("--scripted", action="store_true", help="학습 정책 대신 규칙 기반 대비책 (tools/scripted_controller.py)")
+    r.add_argument("--close-steps", type=int, default=16, help="--scripted: 그리퍼 닫고/열고 기다리는 Step (16 = 0.8초)")
     r.add_argument("--config", default=None, help="학습 폴더의 config.yaml 권장 (FSM 값이 학습 때와 같게)")
     r.add_argument("--live", action="store_true", help="/joint_targets로 실제 명령 보내기")
     r.add_argument("--go-home", action="store_true", help="시작 전에 시뮬 reset 자세로 천천히 이동 (--live 필요)")

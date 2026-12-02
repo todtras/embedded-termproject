@@ -1,0 +1,1936 @@
+{
+ "target": "policies/20261202/dr_mild_2m/policy_final.zip",
+ "config": "policies/20261202/dr_mild_2m/config.yaml",
+ "seeds": [
+  0,
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  8,
+  9,
+  100,
+  101,
+  102,
+  103,
+  104,
+  105,
+  106,
+  107,
+  108,
+  109,
+  110,
+  111,
+  112,
+  113,
+  114,
+  115,
+  116,
+  117,
+  118,
+  119
+ ],
+ "results": [
+  {
+   "label": "이상적(차이 없음)",
+   "params": {
+    "delay": 0,
+    "js_period": 0.0,
+    "sag": 0.0,
+    "grip_offset": 0.0,
+    "bias_mm": [
+     0.0,
+     0.0
+    ],
+    "cam_noise_mm": 0.0,
+    "yaw_noise_deg": 0.0,
+    "cam_lat": 0,
+    "dropout": 0.0,
+    "phys_dr": false
+   },
+   "success": 24,
+   "n": 30,
+   "stages": {
+    "HOLD": 28,
+    "GRASP": 1,
+    "APPROACH": 1
+   },
+   "episodes": [
+    {
+     "seed": 0,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 86,
+     "phase": ""
+    },
+    {
+     "seed": 1,
+     "success": false,
+     "max_stage": "HOLD",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 2,
+     "success": false,
+     "max_stage": "HOLD",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 3,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 96,
+     "phase": ""
+    },
+    {
+     "seed": 4,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 90,
+     "phase": ""
+    },
+    {
+     "seed": 5,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 88,
+     "phase": ""
+    },
+    {
+     "seed": 6,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 86,
+     "phase": ""
+    },
+    {
+     "seed": 7,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 94,
+     "phase": ""
+    },
+    {
+     "seed": 8,
+     "success": false,
+     "max_stage": "GRASP",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 9,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 91,
+     "phase": ""
+    },
+    {
+     "seed": 100,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 87,
+     "phase": ""
+    },
+    {
+     "seed": 101,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 93,
+     "phase": ""
+    },
+    {
+     "seed": 102,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 93,
+     "phase": ""
+    },
+    {
+     "seed": 103,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 85,
+     "phase": ""
+    },
+    {
+     "seed": 104,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 86,
+     "phase": ""
+    },
+    {
+     "seed": 105,
+     "success": false,
+     "max_stage": "HOLD",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 106,
+     "success": false,
+     "max_stage": "APPROACH",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 107,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 86,
+     "phase": ""
+    },
+    {
+     "seed": 108,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 91,
+     "phase": ""
+    },
+    {
+     "seed": 109,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 89,
+     "phase": ""
+    },
+    {
+     "seed": 110,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 91,
+     "phase": ""
+    },
+    {
+     "seed": 111,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 93,
+     "phase": ""
+    },
+    {
+     "seed": 112,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 94,
+     "phase": ""
+    },
+    {
+     "seed": 113,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 96,
+     "phase": ""
+    },
+    {
+     "seed": 114,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 85,
+     "phase": ""
+    },
+    {
+     "seed": 115,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 86,
+     "phase": ""
+    },
+    {
+     "seed": 116,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 95,
+     "phase": ""
+    },
+    {
+     "seed": 117,
+     "success": false,
+     "max_stage": "HOLD",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 118,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 94,
+     "phase": ""
+    },
+    {
+     "seed": 119,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 90,
+     "phase": ""
+    }
+   ]
+  },
+  {
+   "label": "서보 지연 3",
+   "params": {
+    "delay": 3,
+    "js_period": 0.0,
+    "sag": 0.0,
+    "grip_offset": 0.0,
+    "bias_mm": [
+     0.0,
+     0.0
+    ],
+    "cam_noise_mm": 0.0,
+    "yaw_noise_deg": 0.0,
+    "cam_lat": 0,
+    "dropout": 0.0,
+    "phys_dr": false
+   },
+   "success": 2,
+   "n": 30,
+   "stages": {
+    "HOLD": 3,
+    "TRANSPORT": 1,
+    "APPROACH": 17,
+    "GRASP": 7,
+    "LIFT": 2
+   },
+   "episodes": [
+    {
+     "seed": 0,
+     "success": false,
+     "max_stage": "HOLD",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 1,
+     "success": true,
+     "max_stage": "TRANSPORT",
+     "steps": 425,
+     "phase": ""
+    },
+    {
+     "seed": 2,
+     "success": false,
+     "max_stage": "APPROACH",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 3,
+     "success": false,
+     "max_stage": "GRASP",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 4,
+     "success": false,
+     "max_stage": "APPROACH",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 5,
+     "success": false,
+     "max_stage": "LIFT",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 6,
+     "success": false,
+     "max_stage": "APPROACH",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 7,
+     "success": false,
+     "max_stage": "APPROACH",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 8,
+     "success": false,
+     "max_stage": "APPROACH",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 9,
+     "success": false,
+     "max_stage": "GRASP",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 100,
+     "success": false,
+     "max_stage": "LIFT",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 101,
+     "success": false,
+     "max_stage": "APPROACH",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 102,
+     "success": false,
+     "max_stage": "APPROACH",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 103,
+     "success": false,
+     "max_stage": "APPROACH",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 104,
+     "success": false,
+     "max_stage": "APPROACH",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 105,
+     "success": false,
+     "max_stage": "APPROACH",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 106,
+     "success": false,
+     "max_stage": "GRASP",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 107,
+     "success": false,
+     "max_stage": "GRASP",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 108,
+     "success": false,
+     "max_stage": "APPROACH",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 109,
+     "success": false,
+     "max_stage": "APPROACH",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 110,
+     "success": false,
+     "max_stage": "APPROACH",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 111,
+     "success": false,
+     "max_stage": "APPROACH",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 112,
+     "success": false,
+     "max_stage": "GRASP",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 113,
+     "success": false,
+     "max_stage": "APPROACH",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 114,
+     "success": false,
+     "max_stage": "GRASP",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 115,
+     "success": false,
+     "max_stage": "GRASP",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 116,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 318,
+     "phase": ""
+    },
+    {
+     "seed": 117,
+     "success": false,
+     "max_stage": "APPROACH",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 118,
+     "success": false,
+     "max_stage": "APPROACH",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 119,
+     "success": false,
+     "max_stage": "HOLD",
+     "steps": 600,
+     "phase": ""
+    }
+   ]
+  },
+  {
+   "label": "관절상태 20 Hz",
+   "params": {
+    "delay": 0,
+    "js_period": 0.048,
+    "sag": 0.0,
+    "grip_offset": 0.0,
+    "bias_mm": [
+     0.0,
+     0.0
+    ],
+    "cam_noise_mm": 0.0,
+    "yaw_noise_deg": 0.0,
+    "cam_lat": 0,
+    "dropout": 0.0,
+    "phys_dr": false
+   },
+   "success": 26,
+   "n": 30,
+   "stages": {
+    "HOLD": 29,
+    "APPROACH": 1
+   },
+   "episodes": [
+    {
+     "seed": 0,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 87,
+     "phase": ""
+    },
+    {
+     "seed": 1,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 111,
+     "phase": ""
+    },
+    {
+     "seed": 2,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 90,
+     "phase": ""
+    },
+    {
+     "seed": 3,
+     "success": false,
+     "max_stage": "HOLD",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 4,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 90,
+     "phase": ""
+    },
+    {
+     "seed": 5,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 94,
+     "phase": ""
+    },
+    {
+     "seed": 6,
+     "success": false,
+     "max_stage": "HOLD",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 7,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 107,
+     "phase": ""
+    },
+    {
+     "seed": 8,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 103,
+     "phase": ""
+    },
+    {
+     "seed": 9,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 97,
+     "phase": ""
+    },
+    {
+     "seed": 100,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 89,
+     "phase": ""
+    },
+    {
+     "seed": 101,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 96,
+     "phase": ""
+    },
+    {
+     "seed": 102,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 100,
+     "phase": ""
+    },
+    {
+     "seed": 103,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 88,
+     "phase": ""
+    },
+    {
+     "seed": 104,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 89,
+     "phase": ""
+    },
+    {
+     "seed": 105,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 99,
+     "phase": ""
+    },
+    {
+     "seed": 106,
+     "success": false,
+     "max_stage": "APPROACH",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 107,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 89,
+     "phase": ""
+    },
+    {
+     "seed": 108,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 89,
+     "phase": ""
+    },
+    {
+     "seed": 109,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 92,
+     "phase": ""
+    },
+    {
+     "seed": 110,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 90,
+     "phase": ""
+    },
+    {
+     "seed": 111,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 93,
+     "phase": ""
+    },
+    {
+     "seed": 112,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 95,
+     "phase": ""
+    },
+    {
+     "seed": 113,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 93,
+     "phase": ""
+    },
+    {
+     "seed": 114,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 90,
+     "phase": ""
+    },
+    {
+     "seed": 115,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 92,
+     "phase": ""
+    },
+    {
+     "seed": 116,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 96,
+     "phase": ""
+    },
+    {
+     "seed": 117,
+     "success": false,
+     "max_stage": "HOLD",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 118,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 101,
+     "phase": ""
+    },
+    {
+     "seed": 119,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 92,
+     "phase": ""
+    }
+   ]
+  },
+  {
+   "label": "정상상태 오차",
+   "params": {
+    "delay": 0,
+    "js_period": 0.0,
+    "sag": 0.009,
+    "grip_offset": 0.0,
+    "bias_mm": [
+     0.0,
+     0.0
+    ],
+    "cam_noise_mm": 0.0,
+    "yaw_noise_deg": 0.0,
+    "cam_lat": 0,
+    "dropout": 0.0,
+    "phys_dr": false
+   },
+   "success": 24,
+   "n": 30,
+   "stages": {
+    "HOLD": 28,
+    "GRASP": 1,
+    "APPROACH": 1
+   },
+   "episodes": [
+    {
+     "seed": 0,
+     "success": false,
+     "max_stage": "HOLD",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 1,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 103,
+     "phase": ""
+    },
+    {
+     "seed": 2,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 90,
+     "phase": ""
+    },
+    {
+     "seed": 3,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 96,
+     "phase": ""
+    },
+    {
+     "seed": 4,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 87,
+     "phase": ""
+    },
+    {
+     "seed": 5,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 92,
+     "phase": ""
+    },
+    {
+     "seed": 6,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 88,
+     "phase": ""
+    },
+    {
+     "seed": 7,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 94,
+     "phase": ""
+    },
+    {
+     "seed": 8,
+     "success": false,
+     "max_stage": "GRASP",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 9,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 94,
+     "phase": ""
+    },
+    {
+     "seed": 100,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 295,
+     "phase": ""
+    },
+    {
+     "seed": 101,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 94,
+     "phase": ""
+    },
+    {
+     "seed": 102,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 91,
+     "phase": ""
+    },
+    {
+     "seed": 103,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 85,
+     "phase": ""
+    },
+    {
+     "seed": 104,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 88,
+     "phase": ""
+    },
+    {
+     "seed": 105,
+     "success": false,
+     "max_stage": "HOLD",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 106,
+     "success": false,
+     "max_stage": "APPROACH",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 107,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 85,
+     "phase": ""
+    },
+    {
+     "seed": 108,
+     "success": false,
+     "max_stage": "HOLD",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 109,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 87,
+     "phase": ""
+    },
+    {
+     "seed": 110,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 91,
+     "phase": ""
+    },
+    {
+     "seed": 111,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 94,
+     "phase": ""
+    },
+    {
+     "seed": 112,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 96,
+     "phase": ""
+    },
+    {
+     "seed": 113,
+     "success": false,
+     "max_stage": "HOLD",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 114,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 87,
+     "phase": ""
+    },
+    {
+     "seed": 115,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 88,
+     "phase": ""
+    },
+    {
+     "seed": 116,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 94,
+     "phase": ""
+    },
+    {
+     "seed": 117,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 95,
+     "phase": ""
+    },
+    {
+     "seed": 118,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 94,
+     "phase": ""
+    },
+    {
+     "seed": 119,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 90,
+     "phase": ""
+    }
+   ]
+  },
+  {
+   "label": "그리퍼 0점",
+   "params": {
+    "delay": 0,
+    "js_period": 0.0,
+    "sag": 0.0,
+    "grip_offset": 0.256,
+    "bias_mm": [
+     0.0,
+     0.0
+    ],
+    "cam_noise_mm": 0.0,
+    "yaw_noise_deg": 0.0,
+    "cam_lat": 0,
+    "dropout": 0.0,
+    "phys_dr": false
+   },
+   "success": 27,
+   "n": 30,
+   "stages": {
+    "HOLD": 28,
+    "GRASP": 1,
+    "APPROACH": 1
+   },
+   "episodes": [
+    {
+     "seed": 0,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 86,
+     "phase": ""
+    },
+    {
+     "seed": 1,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 101,
+     "phase": ""
+    },
+    {
+     "seed": 2,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 91,
+     "phase": ""
+    },
+    {
+     "seed": 3,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 96,
+     "phase": ""
+    },
+    {
+     "seed": 4,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 90,
+     "phase": ""
+    },
+    {
+     "seed": 5,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 88,
+     "phase": ""
+    },
+    {
+     "seed": 6,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 86,
+     "phase": ""
+    },
+    {
+     "seed": 7,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 94,
+     "phase": ""
+    },
+    {
+     "seed": 8,
+     "success": false,
+     "max_stage": "GRASP",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 9,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 94,
+     "phase": ""
+    },
+    {
+     "seed": 100,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 87,
+     "phase": ""
+    },
+    {
+     "seed": 101,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 96,
+     "phase": ""
+    },
+    {
+     "seed": 102,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 93,
+     "phase": ""
+    },
+    {
+     "seed": 103,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 85,
+     "phase": ""
+    },
+    {
+     "seed": 104,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 86,
+     "phase": ""
+    },
+    {
+     "seed": 105,
+     "success": false,
+     "max_stage": "HOLD",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 106,
+     "success": false,
+     "max_stage": "APPROACH",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 107,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 86,
+     "phase": ""
+    },
+    {
+     "seed": 108,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 91,
+     "phase": ""
+    },
+    {
+     "seed": 109,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 89,
+     "phase": ""
+    },
+    {
+     "seed": 110,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 91,
+     "phase": ""
+    },
+    {
+     "seed": 111,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 93,
+     "phase": ""
+    },
+    {
+     "seed": 112,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 95,
+     "phase": ""
+    },
+    {
+     "seed": 113,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 96,
+     "phase": ""
+    },
+    {
+     "seed": 114,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 85,
+     "phase": ""
+    },
+    {
+     "seed": 115,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 86,
+     "phase": ""
+    },
+    {
+     "seed": 116,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 95,
+     "phase": ""
+    },
+    {
+     "seed": 117,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 90,
+     "phase": ""
+    },
+    {
+     "seed": 118,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 94,
+     "phase": ""
+    },
+    {
+     "seed": 119,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 90,
+     "phase": ""
+    }
+   ]
+  },
+  {
+   "label": "카메라 편향·노이즈·늦음·미검출",
+   "params": {
+    "delay": 0,
+    "js_period": 0.0,
+    "sag": 0.0,
+    "grip_offset": 0.0,
+    "bias_mm": [
+     3.0,
+     4.0
+    ],
+    "cam_noise_mm": 1.0,
+    "yaw_noise_deg": 2.0,
+    "cam_lat": 2,
+    "dropout": 0.05,
+    "phys_dr": false
+   },
+   "success": 20,
+   "n": 30,
+   "stages": {
+    "HOLD": 27,
+    "TRANSPORT": 1,
+    "GRASP": 1,
+    "APPROACH": 1
+   },
+   "episodes": [
+    {
+     "seed": 0,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 84,
+     "phase": ""
+    },
+    {
+     "seed": 1,
+     "success": false,
+     "max_stage": "HOLD",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 2,
+     "success": false,
+     "max_stage": "HOLD",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 3,
+     "success": false,
+     "max_stage": "HOLD",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 4,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 90,
+     "phase": ""
+    },
+    {
+     "seed": 5,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 87,
+     "phase": ""
+    },
+    {
+     "seed": 6,
+     "success": false,
+     "max_stage": "HOLD",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 7,
+     "success": false,
+     "max_stage": "HOLD",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 8,
+     "success": false,
+     "max_stage": "HOLD",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 9,
+     "success": false,
+     "max_stage": "TRANSPORT",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 100,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 84,
+     "phase": ""
+    },
+    {
+     "seed": 101,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 89,
+     "phase": ""
+    },
+    {
+     "seed": 102,
+     "success": false,
+     "max_stage": "GRASP",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 103,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 85,
+     "phase": ""
+    },
+    {
+     "seed": 104,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 87,
+     "phase": ""
+    },
+    {
+     "seed": 105,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 88,
+     "phase": ""
+    },
+    {
+     "seed": 106,
+     "success": false,
+     "max_stage": "APPROACH",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 107,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 85,
+     "phase": ""
+    },
+    {
+     "seed": 108,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 96,
+     "phase": ""
+    },
+    {
+     "seed": 109,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 88,
+     "phase": ""
+    },
+    {
+     "seed": 110,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 107,
+     "phase": ""
+    },
+    {
+     "seed": 111,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 89,
+     "phase": ""
+    },
+    {
+     "seed": 112,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 98,
+     "phase": ""
+    },
+    {
+     "seed": 113,
+     "success": false,
+     "max_stage": "HOLD",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 114,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 86,
+     "phase": ""
+    },
+    {
+     "seed": 115,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 85,
+     "phase": ""
+    },
+    {
+     "seed": 116,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 96,
+     "phase": ""
+    },
+    {
+     "seed": 117,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 106,
+     "phase": ""
+    },
+    {
+     "seed": 118,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 94,
+     "phase": ""
+    },
+    {
+     "seed": 119,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 89,
+     "phase": ""
+    }
+   ]
+  },
+  {
+   "label": "큐브 마찰·질량",
+   "params": {
+    "delay": 0,
+    "js_period": 0.0,
+    "sag": 0.0,
+    "grip_offset": 0.0,
+    "bias_mm": [
+     0.0,
+     0.0
+    ],
+    "cam_noise_mm": 0.0,
+    "yaw_noise_deg": 0.0,
+    "cam_lat": 0,
+    "dropout": 0.0,
+    "phys_dr": true
+   },
+   "success": 22,
+   "n": 30,
+   "stages": {
+    "HOLD": 27,
+    "APPROACH": 2,
+    "LIFT": 1
+   },
+   "episodes": [
+    {
+     "seed": 0,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 89,
+     "phase": ""
+    },
+    {
+     "seed": 1,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 86,
+     "phase": ""
+    },
+    {
+     "seed": 2,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 88,
+     "phase": ""
+    },
+    {
+     "seed": 3,
+     "success": false,
+     "max_stage": "HOLD",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 4,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 89,
+     "phase": ""
+    },
+    {
+     "seed": 5,
+     "success": false,
+     "max_stage": "HOLD",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 6,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 92,
+     "phase": ""
+    },
+    {
+     "seed": 7,
+     "success": false,
+     "max_stage": "APPROACH",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 8,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 86,
+     "phase": ""
+    },
+    {
+     "seed": 9,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 93,
+     "phase": ""
+    },
+    {
+     "seed": 100,
+     "success": false,
+     "max_stage": "HOLD",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 101,
+     "success": false,
+     "max_stage": "HOLD",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 102,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 90,
+     "phase": ""
+    },
+    {
+     "seed": 103,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 91,
+     "phase": ""
+    },
+    {
+     "seed": 104,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 87,
+     "phase": ""
+    },
+    {
+     "seed": 105,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 93,
+     "phase": ""
+    },
+    {
+     "seed": 106,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 89,
+     "phase": ""
+    },
+    {
+     "seed": 107,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 91,
+     "phase": ""
+    },
+    {
+     "seed": 108,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 93,
+     "phase": ""
+    },
+    {
+     "seed": 109,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 92,
+     "phase": ""
+    },
+    {
+     "seed": 110,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 92,
+     "phase": ""
+    },
+    {
+     "seed": 111,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 92,
+     "phase": ""
+    },
+    {
+     "seed": 112,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 89,
+     "phase": ""
+    },
+    {
+     "seed": 113,
+     "success": false,
+     "max_stage": "APPROACH",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 114,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 87,
+     "phase": ""
+    },
+    {
+     "seed": 115,
+     "success": false,
+     "max_stage": "HOLD",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 116,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 84,
+     "phase": ""
+    },
+    {
+     "seed": 117,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 111,
+     "phase": ""
+    },
+    {
+     "seed": 118,
+     "success": false,
+     "max_stage": "LIFT",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 119,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 95,
+     "phase": ""
+    }
+   ]
+  },
+  {
+   "label": "실물 전부",
+   "params": {
+    "delay": 3,
+    "js_period": 0.048,
+    "sag": 0.009,
+    "grip_offset": 0.256,
+    "bias_mm": [
+     3.0,
+     4.0
+    ],
+    "cam_noise_mm": 1.0,
+    "yaw_noise_deg": 2.0,
+    "cam_lat": 2,
+    "dropout": 0.05,
+    "phys_dr": true
+   },
+   "success": 0,
+   "n": 30,
+   "stages": {
+    "APPROACH": 17,
+    "GRASP": 10,
+    "LIFT": 3
+   },
+   "episodes": [
+    {
+     "seed": 0,
+     "success": false,
+     "max_stage": "APPROACH",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 1,
+     "success": false,
+     "max_stage": "APPROACH",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 2,
+     "success": false,
+     "max_stage": "APPROACH",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 3,
+     "success": false,
+     "max_stage": "GRASP",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 4,
+     "success": false,
+     "max_stage": "LIFT",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 5,
+     "success": false,
+     "max_stage": "GRASP",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 6,
+     "success": false,
+     "max_stage": "APPROACH",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 7,
+     "success": false,
+     "max_stage": "GRASP",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 8,
+     "success": false,
+     "max_stage": "GRASP",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 9,
+     "success": false,
+     "max_stage": "APPROACH",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 100,
+     "success": false,
+     "max_stage": "LIFT",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 101,
+     "success": false,
+     "max_stage": "APPROACH",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 102,
+     "success": false,
+     "max_stage": "APPROACH",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 103,
+     "success": false,
+     "max_stage": "GRASP",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 104,
+     "success": false,
+     "max_stage": "GRASP",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 105,
+     "success": false,
+     "max_stage": "GRASP",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 106,
+     "success": false,
+     "max_stage": "APPROACH",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 107,
+     "success": false,
+     "max_stage": "APPROACH",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 108,
+     "success": false,
+     "max_stage": "GRASP",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 109,
+     "success": false,
+     "max_stage": "APPROACH",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 110,
+     "success": false,
+     "max_stage": "APPROACH",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 111,
+     "success": false,
+     "max_stage": "APPROACH",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 112,
+     "success": false,
+     "max_stage": "APPROACH",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 113,
+     "success": false,
+     "max_stage": "LIFT",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 114,
+     "success": false,
+     "max_stage": "APPROACH",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 115,
+     "success": false,
+     "max_stage": "APPROACH",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 116,
+     "success": false,
+     "max_stage": "GRASP",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 117,
+     "success": false,
+     "max_stage": "APPROACH",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 118,
+     "success": false,
+     "max_stage": "APPROACH",
+     "steps": 600,
+     "phase": ""
+    },
+    {
+     "seed": 119,
+     "success": false,
+     "max_stage": "GRASP",
+     "steps": 600,
+     "phase": ""
+    }
+   ]
+  }
+ ]
+}

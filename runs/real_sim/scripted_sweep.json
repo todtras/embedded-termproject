@@ -1,0 +1,1925 @@
+{
+ "target": "규칙 기반 (close_steps 16, i_gain 0.1)",
+ "config": null,
+ "seeds": [
+  0,
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  8,
+  9,
+  100,
+  101,
+  102,
+  103,
+  104,
+  105,
+  106,
+  107,
+  108,
+  109,
+  110,
+  111,
+  112,
+  113,
+  114,
+  115,
+  116,
+  117,
+  118,
+  119
+ ],
+ "results": [
+  {
+   "label": "이상적(차이 없음)",
+   "params": {
+    "delay": 0,
+    "js_period": 0.0,
+    "sag": 0.0,
+    "grip_offset": 0.0,
+    "bias_mm": [
+     0.0,
+     0.0
+    ],
+    "cam_noise_mm": 0.0,
+    "yaw_noise_deg": 0.0,
+    "cam_lat": 0,
+    "dropout": 0.0,
+    "phys_dr": false
+   },
+   "success": 27,
+   "n": 30,
+   "stages": {
+    "HOLD": 26,
+    "GRASP": 4
+   },
+   "episodes": [
+    {
+     "seed": 0,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 106,
+     "phase": "retreat"
+    },
+    {
+     "seed": 1,
+     "success": true,
+     "max_stage": "GRASP",
+     "steps": 110,
+     "phase": "retreat"
+    },
+    {
+     "seed": 2,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 112,
+     "phase": "retreat"
+    },
+    {
+     "seed": 3,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 110,
+     "phase": "retreat"
+    },
+    {
+     "seed": 4,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 108,
+     "phase": "retreat"
+    },
+    {
+     "seed": 5,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 106,
+     "phase": "retreat"
+    },
+    {
+     "seed": 6,
+     "success": false,
+     "max_stage": "HOLD",
+     "steps": 600,
+     "phase": "retreat"
+    },
+    {
+     "seed": 7,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 109,
+     "phase": "retreat"
+    },
+    {
+     "seed": 8,
+     "success": true,
+     "max_stage": "GRASP",
+     "steps": 109,
+     "phase": "retreat"
+    },
+    {
+     "seed": 9,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 108,
+     "phase": "retreat"
+    },
+    {
+     "seed": 100,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 107,
+     "phase": "retreat"
+    },
+    {
+     "seed": 101,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 108,
+     "phase": "retreat"
+    },
+    {
+     "seed": 102,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 111,
+     "phase": "retreat"
+    },
+    {
+     "seed": 103,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 109,
+     "phase": "retreat"
+    },
+    {
+     "seed": 104,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 107,
+     "phase": "retreat"
+    },
+    {
+     "seed": 105,
+     "success": false,
+     "max_stage": "GRASP",
+     "steps": 600,
+     "phase": "retreat"
+    },
+    {
+     "seed": 106,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 125,
+     "phase": "retreat"
+    },
+    {
+     "seed": 107,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 106,
+     "phase": "retreat"
+    },
+    {
+     "seed": 108,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 122,
+     "phase": "retreat"
+    },
+    {
+     "seed": 109,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 108,
+     "phase": "retreat"
+    },
+    {
+     "seed": 110,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 108,
+     "phase": "retreat"
+    },
+    {
+     "seed": 111,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 112,
+     "phase": "retreat"
+    },
+    {
+     "seed": 112,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 111,
+     "phase": "retreat"
+    },
+    {
+     "seed": 113,
+     "success": false,
+     "max_stage": "HOLD",
+     "steps": 600,
+     "phase": "retreat"
+    },
+    {
+     "seed": 114,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 106,
+     "phase": "retreat"
+    },
+    {
+     "seed": 115,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 107,
+     "phase": "retreat"
+    },
+    {
+     "seed": 116,
+     "success": true,
+     "max_stage": "GRASP",
+     "steps": 112,
+     "phase": "retreat"
+    },
+    {
+     "seed": 117,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 106,
+     "phase": "retreat"
+    },
+    {
+     "seed": 118,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 111,
+     "phase": "retreat"
+    },
+    {
+     "seed": 119,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 108,
+     "phase": "retreat"
+    }
+   ]
+  },
+  {
+   "label": "서보 지연 3",
+   "params": {
+    "delay": 3,
+    "js_period": 0.0,
+    "sag": 0.0,
+    "grip_offset": 0.0,
+    "bias_mm": [
+     0.0,
+     0.0
+    ],
+    "cam_noise_mm": 0.0,
+    "yaw_noise_deg": 0.0,
+    "cam_lat": 0,
+    "dropout": 0.0,
+    "phys_dr": false
+   },
+   "success": 30,
+   "n": 30,
+   "stages": {
+    "HOLD": 30
+   },
+   "episodes": [
+    {
+     "seed": 0,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 128,
+     "phase": "retreat"
+    },
+    {
+     "seed": 1,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 131,
+     "phase": "retreat"
+    },
+    {
+     "seed": 2,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 133,
+     "phase": "retreat"
+    },
+    {
+     "seed": 3,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 128,
+     "phase": "retreat"
+    },
+    {
+     "seed": 4,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 186,
+     "phase": "retreat"
+    },
+    {
+     "seed": 5,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 129,
+     "phase": "retreat"
+    },
+    {
+     "seed": 6,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 146,
+     "phase": "retreat"
+    },
+    {
+     "seed": 7,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 129,
+     "phase": "retreat"
+    },
+    {
+     "seed": 8,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 132,
+     "phase": "retreat"
+    },
+    {
+     "seed": 9,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 127,
+     "phase": "retreat"
+    },
+    {
+     "seed": 100,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 187,
+     "phase": "retreat"
+    },
+    {
+     "seed": 101,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 188,
+     "phase": "retreat"
+    },
+    {
+     "seed": 102,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 131,
+     "phase": "retreat"
+    },
+    {
+     "seed": 103,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 128,
+     "phase": "retreat"
+    },
+    {
+     "seed": 104,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 128,
+     "phase": "retreat"
+    },
+    {
+     "seed": 105,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 133,
+     "phase": "retreat"
+    },
+    {
+     "seed": 106,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 143,
+     "phase": "retreat"
+    },
+    {
+     "seed": 107,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 190,
+     "phase": "retreat"
+    },
+    {
+     "seed": 108,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 143,
+     "phase": "retreat"
+    },
+    {
+     "seed": 109,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 131,
+     "phase": "retreat"
+    },
+    {
+     "seed": 110,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 186,
+     "phase": "retreat"
+    },
+    {
+     "seed": 111,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 134,
+     "phase": "retreat"
+    },
+    {
+     "seed": 112,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 128,
+     "phase": "retreat"
+    },
+    {
+     "seed": 113,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 138,
+     "phase": "retreat"
+    },
+    {
+     "seed": 114,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 129,
+     "phase": "retreat"
+    },
+    {
+     "seed": 115,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 188,
+     "phase": "retreat"
+    },
+    {
+     "seed": 116,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 137,
+     "phase": "retreat"
+    },
+    {
+     "seed": 117,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 129,
+     "phase": "retreat"
+    },
+    {
+     "seed": 118,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 139,
+     "phase": "retreat"
+    },
+    {
+     "seed": 119,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 141,
+     "phase": "retreat"
+    }
+   ]
+  },
+  {
+   "label": "관절상태 20 Hz",
+   "params": {
+    "delay": 0,
+    "js_period": 0.048,
+    "sag": 0.0,
+    "grip_offset": 0.0,
+    "bias_mm": [
+     0.0,
+     0.0
+    ],
+    "cam_noise_mm": 0.0,
+    "yaw_noise_deg": 0.0,
+    "cam_lat": 0,
+    "dropout": 0.0,
+    "phys_dr": false
+   },
+   "success": 28,
+   "n": 30,
+   "stages": {
+    "HOLD": 27,
+    "GRASP": 3
+   },
+   "episodes": [
+    {
+     "seed": 0,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 109,
+     "phase": "retreat"
+    },
+    {
+     "seed": 1,
+     "success": true,
+     "max_stage": "GRASP",
+     "steps": 114,
+     "phase": "retreat"
+    },
+    {
+     "seed": 2,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 114,
+     "phase": "retreat"
+    },
+    {
+     "seed": 3,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 110,
+     "phase": "retreat"
+    },
+    {
+     "seed": 4,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 111,
+     "phase": "retreat"
+    },
+    {
+     "seed": 5,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 110,
+     "phase": "retreat"
+    },
+    {
+     "seed": 6,
+     "success": false,
+     "max_stage": "HOLD",
+     "steps": 600,
+     "phase": "retreat"
+    },
+    {
+     "seed": 7,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 108,
+     "phase": "retreat"
+    },
+    {
+     "seed": 8,
+     "success": true,
+     "max_stage": "GRASP",
+     "steps": 112,
+     "phase": "retreat"
+    },
+    {
+     "seed": 9,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 111,
+     "phase": "retreat"
+    },
+    {
+     "seed": 100,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 110,
+     "phase": "retreat"
+    },
+    {
+     "seed": 101,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 113,
+     "phase": "retreat"
+    },
+    {
+     "seed": 102,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 110,
+     "phase": "retreat"
+    },
+    {
+     "seed": 103,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 111,
+     "phase": "retreat"
+    },
+    {
+     "seed": 104,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 111,
+     "phase": "retreat"
+    },
+    {
+     "seed": 105,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 115,
+     "phase": "retreat"
+    },
+    {
+     "seed": 106,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 129,
+     "phase": "retreat"
+    },
+    {
+     "seed": 107,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 114,
+     "phase": "retreat"
+    },
+    {
+     "seed": 108,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 125,
+     "phase": "retreat"
+    },
+    {
+     "seed": 109,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 111,
+     "phase": "retreat"
+    },
+    {
+     "seed": 110,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 109,
+     "phase": "retreat"
+    },
+    {
+     "seed": 111,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 113,
+     "phase": "retreat"
+    },
+    {
+     "seed": 112,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 112,
+     "phase": "retreat"
+    },
+    {
+     "seed": 113,
+     "success": false,
+     "max_stage": "HOLD",
+     "steps": 600,
+     "phase": "retreat"
+    },
+    {
+     "seed": 114,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 108,
+     "phase": "retreat"
+    },
+    {
+     "seed": 115,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 110,
+     "phase": "retreat"
+    },
+    {
+     "seed": 116,
+     "success": true,
+     "max_stage": "GRASP",
+     "steps": 116,
+     "phase": "retreat"
+    },
+    {
+     "seed": 117,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 109,
+     "phase": "retreat"
+    },
+    {
+     "seed": 118,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 108,
+     "phase": "retreat"
+    },
+    {
+     "seed": 119,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 110,
+     "phase": "retreat"
+    }
+   ]
+  },
+  {
+   "label": "정상상태 오차",
+   "params": {
+    "delay": 0,
+    "js_period": 0.0,
+    "sag": 0.009,
+    "grip_offset": 0.0,
+    "bias_mm": [
+     0.0,
+     0.0
+    ],
+    "cam_noise_mm": 0.0,
+    "yaw_noise_deg": 0.0,
+    "cam_lat": 0,
+    "dropout": 0.0,
+    "phys_dr": false
+   },
+   "success": 28,
+   "n": 30,
+   "stages": {
+    "HOLD": 25,
+    "GRASP": 4,
+    "LIFT": 1
+   },
+   "episodes": [
+    {
+     "seed": 0,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 107,
+     "phase": "retreat"
+    },
+    {
+     "seed": 1,
+     "success": true,
+     "max_stage": "GRASP",
+     "steps": 110,
+     "phase": "retreat"
+    },
+    {
+     "seed": 2,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 111,
+     "phase": "retreat"
+    },
+    {
+     "seed": 3,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 110,
+     "phase": "retreat"
+    },
+    {
+     "seed": 4,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 108,
+     "phase": "retreat"
+    },
+    {
+     "seed": 5,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 109,
+     "phase": "retreat"
+    },
+    {
+     "seed": 6,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 128,
+     "phase": "retreat"
+    },
+    {
+     "seed": 7,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 108,
+     "phase": "retreat"
+    },
+    {
+     "seed": 8,
+     "success": true,
+     "max_stage": "GRASP",
+     "steps": 110,
+     "phase": "retreat"
+    },
+    {
+     "seed": 9,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 106,
+     "phase": "retreat"
+    },
+    {
+     "seed": 100,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 107,
+     "phase": "retreat"
+    },
+    {
+     "seed": 101,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 108,
+     "phase": "retreat"
+    },
+    {
+     "seed": 102,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 111,
+     "phase": "retreat"
+    },
+    {
+     "seed": 103,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 108,
+     "phase": "retreat"
+    },
+    {
+     "seed": 104,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 107,
+     "phase": "retreat"
+    },
+    {
+     "seed": 105,
+     "success": false,
+     "max_stage": "GRASP",
+     "steps": 600,
+     "phase": "retreat"
+    },
+    {
+     "seed": 106,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 126,
+     "phase": "retreat"
+    },
+    {
+     "seed": 107,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 106,
+     "phase": "retreat"
+    },
+    {
+     "seed": 108,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 122,
+     "phase": "retreat"
+    },
+    {
+     "seed": 109,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 109,
+     "phase": "retreat"
+    },
+    {
+     "seed": 110,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 108,
+     "phase": "retreat"
+    },
+    {
+     "seed": 111,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 113,
+     "phase": "retreat"
+    },
+    {
+     "seed": 112,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 112,
+     "phase": "retreat"
+    },
+    {
+     "seed": 113,
+     "success": false,
+     "max_stage": "HOLD",
+     "steps": 600,
+     "phase": "retreat"
+    },
+    {
+     "seed": 114,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 106,
+     "phase": "retreat"
+    },
+    {
+     "seed": 115,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 107,
+     "phase": "retreat"
+    },
+    {
+     "seed": 116,
+     "success": true,
+     "max_stage": "GRASP",
+     "steps": 113,
+     "phase": "retreat"
+    },
+    {
+     "seed": 117,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 106,
+     "phase": "retreat"
+    },
+    {
+     "seed": 118,
+     "success": true,
+     "max_stage": "LIFT",
+     "steps": 110,
+     "phase": "retreat"
+    },
+    {
+     "seed": 119,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 108,
+     "phase": "retreat"
+    }
+   ]
+  },
+  {
+   "label": "그리퍼 0점",
+   "params": {
+    "delay": 0,
+    "js_period": 0.0,
+    "sag": 0.0,
+    "grip_offset": 0.256,
+    "bias_mm": [
+     0.0,
+     0.0
+    ],
+    "cam_noise_mm": 0.0,
+    "yaw_noise_deg": 0.0,
+    "cam_lat": 0,
+    "dropout": 0.0,
+    "phys_dr": false
+   },
+   "success": 27,
+   "n": 30,
+   "stages": {
+    "HOLD": 26,
+    "GRASP": 4
+   },
+   "episodes": [
+    {
+     "seed": 0,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 106,
+     "phase": "retreat"
+    },
+    {
+     "seed": 1,
+     "success": true,
+     "max_stage": "GRASP",
+     "steps": 110,
+     "phase": "retreat"
+    },
+    {
+     "seed": 2,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 112,
+     "phase": "retreat"
+    },
+    {
+     "seed": 3,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 110,
+     "phase": "retreat"
+    },
+    {
+     "seed": 4,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 108,
+     "phase": "retreat"
+    },
+    {
+     "seed": 5,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 106,
+     "phase": "retreat"
+    },
+    {
+     "seed": 6,
+     "success": false,
+     "max_stage": "HOLD",
+     "steps": 600,
+     "phase": "retreat"
+    },
+    {
+     "seed": 7,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 109,
+     "phase": "retreat"
+    },
+    {
+     "seed": 8,
+     "success": true,
+     "max_stage": "GRASP",
+     "steps": 109,
+     "phase": "retreat"
+    },
+    {
+     "seed": 9,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 108,
+     "phase": "retreat"
+    },
+    {
+     "seed": 100,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 107,
+     "phase": "retreat"
+    },
+    {
+     "seed": 101,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 108,
+     "phase": "retreat"
+    },
+    {
+     "seed": 102,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 111,
+     "phase": "retreat"
+    },
+    {
+     "seed": 103,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 109,
+     "phase": "retreat"
+    },
+    {
+     "seed": 104,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 107,
+     "phase": "retreat"
+    },
+    {
+     "seed": 105,
+     "success": false,
+     "max_stage": "GRASP",
+     "steps": 600,
+     "phase": "retreat"
+    },
+    {
+     "seed": 106,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 125,
+     "phase": "retreat"
+    },
+    {
+     "seed": 107,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 106,
+     "phase": "retreat"
+    },
+    {
+     "seed": 108,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 122,
+     "phase": "retreat"
+    },
+    {
+     "seed": 109,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 108,
+     "phase": "retreat"
+    },
+    {
+     "seed": 110,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 108,
+     "phase": "retreat"
+    },
+    {
+     "seed": 111,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 112,
+     "phase": "retreat"
+    },
+    {
+     "seed": 112,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 111,
+     "phase": "retreat"
+    },
+    {
+     "seed": 113,
+     "success": false,
+     "max_stage": "HOLD",
+     "steps": 600,
+     "phase": "retreat"
+    },
+    {
+     "seed": 114,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 106,
+     "phase": "retreat"
+    },
+    {
+     "seed": 115,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 107,
+     "phase": "retreat"
+    },
+    {
+     "seed": 116,
+     "success": true,
+     "max_stage": "GRASP",
+     "steps": 112,
+     "phase": "retreat"
+    },
+    {
+     "seed": 117,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 106,
+     "phase": "retreat"
+    },
+    {
+     "seed": 118,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 111,
+     "phase": "retreat"
+    },
+    {
+     "seed": 119,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 108,
+     "phase": "retreat"
+    }
+   ]
+  },
+  {
+   "label": "카메라 편향·노이즈·늦음·미검출",
+   "params": {
+    "delay": 0,
+    "js_period": 0.0,
+    "sag": 0.0,
+    "grip_offset": 0.0,
+    "bias_mm": [
+     3.0,
+     4.0
+    ],
+    "cam_noise_mm": 1.0,
+    "yaw_noise_deg": 2.0,
+    "cam_lat": 2,
+    "dropout": 0.05,
+    "phys_dr": false
+   },
+   "success": 27,
+   "n": 30,
+   "stages": {
+    "HOLD": 28,
+    "GRASP": 2
+   },
+   "episodes": [
+    {
+     "seed": 0,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 109,
+     "phase": "retreat"
+    },
+    {
+     "seed": 1,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 108,
+     "phase": "retreat"
+    },
+    {
+     "seed": 2,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 110,
+     "phase": "retreat"
+    },
+    {
+     "seed": 3,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 111,
+     "phase": "retreat"
+    },
+    {
+     "seed": 4,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 108,
+     "phase": "retreat"
+    },
+    {
+     "seed": 5,
+     "success": false,
+     "max_stage": "HOLD",
+     "steps": 600,
+     "phase": "retreat"
+    },
+    {
+     "seed": 6,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 110,
+     "phase": "retreat"
+    },
+    {
+     "seed": 7,
+     "success": true,
+     "max_stage": "GRASP",
+     "steps": 108,
+     "phase": "retreat"
+    },
+    {
+     "seed": 8,
+     "success": false,
+     "max_stage": "GRASP",
+     "steps": 600,
+     "phase": "retreat"
+    },
+    {
+     "seed": 9,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 107,
+     "phase": "retreat"
+    },
+    {
+     "seed": 100,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 107,
+     "phase": "retreat"
+    },
+    {
+     "seed": 101,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 108,
+     "phase": "retreat"
+    },
+    {
+     "seed": 102,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 110,
+     "phase": "retreat"
+    },
+    {
+     "seed": 103,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 111,
+     "phase": "retreat"
+    },
+    {
+     "seed": 104,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 106,
+     "phase": "retreat"
+    },
+    {
+     "seed": 105,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 109,
+     "phase": "retreat"
+    },
+    {
+     "seed": 106,
+     "success": false,
+     "max_stage": "HOLD",
+     "steps": 600,
+     "phase": "retreat"
+    },
+    {
+     "seed": 107,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 106,
+     "phase": "retreat"
+    },
+    {
+     "seed": 108,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 107,
+     "phase": "retreat"
+    },
+    {
+     "seed": 109,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 107,
+     "phase": "retreat"
+    },
+    {
+     "seed": 110,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 108,
+     "phase": "retreat"
+    },
+    {
+     "seed": 111,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 110,
+     "phase": "retreat"
+    },
+    {
+     "seed": 112,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 112,
+     "phase": "retreat"
+    },
+    {
+     "seed": 113,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 130,
+     "phase": "retreat"
+    },
+    {
+     "seed": 114,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 106,
+     "phase": "retreat"
+    },
+    {
+     "seed": 115,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 106,
+     "phase": "retreat"
+    },
+    {
+     "seed": 116,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 111,
+     "phase": "retreat"
+    },
+    {
+     "seed": 117,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 112,
+     "phase": "retreat"
+    },
+    {
+     "seed": 118,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 111,
+     "phase": "retreat"
+    },
+    {
+     "seed": 119,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 109,
+     "phase": "retreat"
+    }
+   ]
+  },
+  {
+   "label": "큐브 마찰·질량",
+   "params": {
+    "delay": 0,
+    "js_period": 0.0,
+    "sag": 0.0,
+    "grip_offset": 0.0,
+    "bias_mm": [
+     0.0,
+     0.0
+    ],
+    "cam_noise_mm": 0.0,
+    "yaw_noise_deg": 0.0,
+    "cam_lat": 0,
+    "dropout": 0.0,
+    "phys_dr": true
+   },
+   "success": 30,
+   "n": 30,
+   "stages": {
+    "HOLD": 29,
+    "GRASP": 1
+   },
+   "episodes": [
+    {
+     "seed": 0,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 109,
+     "phase": "retreat"
+    },
+    {
+     "seed": 1,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 110,
+     "phase": "retreat"
+    },
+    {
+     "seed": 2,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 106,
+     "phase": "retreat"
+    },
+    {
+     "seed": 3,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 108,
+     "phase": "retreat"
+    },
+    {
+     "seed": 4,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 107,
+     "phase": "retreat"
+    },
+    {
+     "seed": 5,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 108,
+     "phase": "retreat"
+    },
+    {
+     "seed": 6,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 106,
+     "phase": "retreat"
+    },
+    {
+     "seed": 7,
+     "success": true,
+     "max_stage": "GRASP",
+     "steps": 109,
+     "phase": "retreat"
+    },
+    {
+     "seed": 8,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 124,
+     "phase": "retreat"
+    },
+    {
+     "seed": 9,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 111,
+     "phase": "retreat"
+    },
+    {
+     "seed": 100,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 110,
+     "phase": "retreat"
+    },
+    {
+     "seed": 101,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 121,
+     "phase": "retreat"
+    },
+    {
+     "seed": 102,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 106,
+     "phase": "retreat"
+    },
+    {
+     "seed": 103,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 111,
+     "phase": "retreat"
+    },
+    {
+     "seed": 104,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 106,
+     "phase": "retreat"
+    },
+    {
+     "seed": 105,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 109,
+     "phase": "retreat"
+    },
+    {
+     "seed": 106,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 111,
+     "phase": "retreat"
+    },
+    {
+     "seed": 107,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 111,
+     "phase": "retreat"
+    },
+    {
+     "seed": 108,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 113,
+     "phase": "retreat"
+    },
+    {
+     "seed": 109,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 111,
+     "phase": "retreat"
+    },
+    {
+     "seed": 110,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 113,
+     "phase": "retreat"
+    },
+    {
+     "seed": 111,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 111,
+     "phase": "retreat"
+    },
+    {
+     "seed": 112,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 107,
+     "phase": "retreat"
+    },
+    {
+     "seed": 113,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 107,
+     "phase": "retreat"
+    },
+    {
+     "seed": 114,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 106,
+     "phase": "retreat"
+    },
+    {
+     "seed": 115,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 110,
+     "phase": "retreat"
+    },
+    {
+     "seed": 116,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 106,
+     "phase": "retreat"
+    },
+    {
+     "seed": 117,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 109,
+     "phase": "retreat"
+    },
+    {
+     "seed": 118,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 112,
+     "phase": "retreat"
+    },
+    {
+     "seed": 119,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 112,
+     "phase": "retreat"
+    }
+   ]
+  },
+  {
+   "label": "실물 전부",
+   "params": {
+    "delay": 3,
+    "js_period": 0.048,
+    "sag": 0.009,
+    "grip_offset": 0.256,
+    "bias_mm": [
+     3.0,
+     4.0
+    ],
+    "cam_noise_mm": 1.0,
+    "yaw_noise_deg": 2.0,
+    "cam_lat": 2,
+    "dropout": 0.05,
+    "phys_dr": true
+   },
+   "success": 29,
+   "n": 30,
+   "stages": {
+    "HOLD": 30
+   },
+   "episodes": [
+    {
+     "seed": 0,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 130,
+     "phase": "retreat"
+    },
+    {
+     "seed": 1,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 137,
+     "phase": "retreat"
+    },
+    {
+     "seed": 2,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 145,
+     "phase": "retreat"
+    },
+    {
+     "seed": 3,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 206,
+     "phase": "retreat"
+    },
+    {
+     "seed": 4,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 135,
+     "phase": "retreat"
+    },
+    {
+     "seed": 5,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 138,
+     "phase": "retreat"
+    },
+    {
+     "seed": 6,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 135,
+     "phase": "retreat"
+    },
+    {
+     "seed": 7,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 141,
+     "phase": "retreat"
+    },
+    {
+     "seed": 8,
+     "success": false,
+     "max_stage": "HOLD",
+     "steps": 600,
+     "phase": "retreat"
+    },
+    {
+     "seed": 9,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 127,
+     "phase": "retreat"
+    },
+    {
+     "seed": 100,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 132,
+     "phase": "retreat"
+    },
+    {
+     "seed": 101,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 193,
+     "phase": "retreat"
+    },
+    {
+     "seed": 102,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 134,
+     "phase": "retreat"
+    },
+    {
+     "seed": 103,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 137,
+     "phase": "retreat"
+    },
+    {
+     "seed": 104,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 130,
+     "phase": "retreat"
+    },
+    {
+     "seed": 105,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 142,
+     "phase": "retreat"
+    },
+    {
+     "seed": 106,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 130,
+     "phase": "retreat"
+    },
+    {
+     "seed": 107,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 139,
+     "phase": "retreat"
+    },
+    {
+     "seed": 108,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 131,
+     "phase": "retreat"
+    },
+    {
+     "seed": 109,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 135,
+     "phase": "retreat"
+    },
+    {
+     "seed": 110,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 139,
+     "phase": "retreat"
+    },
+    {
+     "seed": 111,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 139,
+     "phase": "retreat"
+    },
+    {
+     "seed": 112,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 141,
+     "phase": "retreat"
+    },
+    {
+     "seed": 113,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 139,
+     "phase": "retreat"
+    },
+    {
+     "seed": 114,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 135,
+     "phase": "retreat"
+    },
+    {
+     "seed": 115,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 136,
+     "phase": "retreat"
+    },
+    {
+     "seed": 116,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 134,
+     "phase": "retreat"
+    },
+    {
+     "seed": 117,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 144,
+     "phase": "retreat"
+    },
+    {
+     "seed": 118,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 137,
+     "phase": "retreat"
+    },
+    {
+     "seed": 119,
+     "success": true,
+     "max_stage": "HOLD",
+     "steps": 145,
+     "phase": "retreat"
+    }
+   ]
+  }
+ ]
+}

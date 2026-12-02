@@ -35,19 +35,12 @@ ls ~/week9/install/week09_mujoco_ros   # 있으면 건너뛰기
 
 저장소의 `jetson/week09_mujoco_ros/`가 9주차 패키지에서 `arm_io`만 남긴 것입니다 (`arm_io.py`, `hardware_interface.py`, `joints.yaml` 원본 그대로, TODO 없음).
 
+가져오기·빌드 (Jetson):
 ```bash
-# 가져오기 — Jetson에 인터넷이 되면
-cd ~ && git clone --depth 1 -b a/env https://github.com/todtras/embedded-termproject.git
-mkdir -p ~/week9 && cp -r ~/embedded-termproject/jetson/week09_mujoco_ros ~/week9/
-```
-```bash
-# 인터넷이 안 되면 — 실습실 PC에서 (저장소 받은 뒤)
-ssh <Jetson계정>@<Jetson_IP> "mkdir -p ~/week9"
-scp -r ~/embedded-termproject/jetson/week09_mujoco_ros <Jetson계정>@<Jetson_IP>:~/week9/
-```
-
-빌드 (Jetson):
-```bash
+cd ~
+git clone --depth 1 -b a/env https://github.com/todtras/embedded-termproject.git
+mkdir -p ~/week9
+cp -r ~/embedded-termproject/jetson/week09_mujoco_ros ~/week9/
 cd ~/week9
 source ~/ros2_base/install/setup.bash
 python3 -c "import rclpy, yaml, sensor_msgs, std_srvs; print('ROS/PyYAML OK')"

@@ -205,7 +205,8 @@ def main() -> None:
     parser.add_argument("--checkpoint", type=int, default=100_000)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--out", default="runs/sanity_fsm")
-    parser.add_argument("--set", nargs="*", default=[], help="config 덮어쓰기, 예: reward_fsm.stage_bonus=20")
+    parser.add_argument("--set", nargs="*", action="extend", default=[],
+                        help="config 덮어쓰기, 예: reward_fsm.stage_bonus=20 (여러 번 써도 모두 적용)")
     parser.add_argument("--demos", type=int, default=0, help="replay buffer에 미리 넣을 스크립트 시연 에피소드 수")
     parser.add_argument("--demo-noise", type=float, default=0.3, help="시연 절반에 넣는 행동 노이즈 표준편차")
     parser.add_argument("--demo-ratio", type=float, default=0.0,

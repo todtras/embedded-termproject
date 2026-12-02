@@ -116,7 +116,13 @@ def compute_reward(stage: int, prev_stage: int, truth: dict, success: bool,
         # 11/29 10차: DR 카메라 편향(±5 mm)으로 FSM이 PLACE에 일찍 들어가면 정책이 xy를 안 고치고 바로 내려
         # 목표 중심 11~15 mm(허용 12.5 mm 밖)에 놓았다. 가중치 2는 너무 약해서 TRANSPORT와 같은 세기로.
         w_pl = float(rc.get("w_place_dist", w_dist))
+        # 11/30 18차: DR 정책이 큐브 밑면 4~16 mm 높이에서 열어 떨어뜨림 → 떨어지며 10~20 mm 밀려 목표 밖.
+        # 쥐고 있는데 바닥 근처가 아닌 곳에서 열기 명령이면 벌점 (기본 0 = 예전과 같음)
+        w_rel_high = float(rc.get("w_release_high", 0.0))
+        holding = bool(truth["left_jaw_contact"] and truth["right_jaw_contact"])
+        release_high = holding and (not truth.get("grip_close_cmd", True)) and bottom > PLACE_NEAR_FLOOR_M
         terms["r_dense"] = (-w_dist * max(0.0, bottom)
+                            - w_rel_high * release_high
                             - w_pl * goal_dist              # 11/28: 목표 밖에 떨어뜨리는 것도 벌점
                             - w_inc * (1.0 - float(truth["grip_open"])) * near_floor
                             - w_inc * float(truth["any_gripper_contact"]) * near_floor

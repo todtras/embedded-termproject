@@ -50,3 +50,28 @@ python tools/real_measure.py analyze runs/real_logs --md runs/real_logs/analysis
 | wrist_roll + 방향 | 위에서 jaw가 **반시계** 방향 |
 | 리셋 자세 손끝 FK | x 259.9, y −0.5, z 54.4 mm |
 | 계단 명령 → 움직이기 시작 / 90% 도달 | 12 / 44 ms (시뮬 서보 자체 응답) |
+
+## 정책 실물 시험 (`tools/real_policy.py`)
+
+시뮬 `env.step()`과 같은 코드(관측·FSM·EEF 목표 누적·IK)로 실물을 움직인다. C의 `policy_node`가 준비되면 그쪽을 쓰고, 안 되면 이걸로 시험.
+
+필요한 토픽 (팀가이드 2장):
+- 입력: `/real/joint_states`, `/cube/pose` (PoseStamped, base_link, yaw 쿼터니언), `/cube/detected`
+- 출력: `/joint_targets` (`--live`일 때만)
+
+| # | 명령 | 할 일 | 로봇이 움직이나 |
+|---|---|---|---|
+| 1 | `python tools/real_policy.py run --policy <zip> --config <학습폴더>/config.yaml` | **그림자 모드.** 손으로 큐브·팔을 옮기며 단계(APPROACH→GRASP…)와 행동 방향이 말이 되는지 확인 | 아니요 |
+| 2 | 위 명령 + `--live --go-home` | 시작 자세로 4초 동안 이동 → y/N → 정책 30초 실행 | **예** |
+
+- 정책 파일 (12/1 기준):
+  - DR 학습 최선 `runs/20261201_A_v15_yaw2_ingoal_ema_cur70_dr_1200k_s4/policy_final.zip`
+  - DR 없음 최선 `runs/20261201_A_v31_noDR_base_1200k_s4/policy_final.zip` (비교용)
+- 그리퍼 명령: 열림 0.80, 닫힘 0.00 rad (6주차 값). 실측이 다르면 `--grip-open-cmd`, `--grip-closed-cmd`로 바꿈.
+- 매 Step 기록이 `runs/real_logs/policy_<시각>.csv`에 남음 → A가 실패 원인 분석에 씀.
+- Ctrl+C = 명령 중단 (팔은 마지막 목표에서 멈춤). 비상 정지 준비.
+- 큐브 pose가 0.2초 넘게 안 오면 미검출로 처리 (시뮬에서 잡는 동안 카메라를 안 믿는 것과 같음).
+- 시뮬 검증: `python tools/real_policy.py sim --policy <zip> --config <학습폴더>/config.yaml` (ROS 불필요).
+  - DR 없음 정책 9/10으로 env 평가와 같음 (실패 seed도 같음).
+  - DR 정책은 4/10 (env 평가 5/10, 카메라 노이즈 난수 순서 차이).
+- ⚠ ROS 부분은 실물에서 아직 안 돌려 봄 → 그림자 모드부터.

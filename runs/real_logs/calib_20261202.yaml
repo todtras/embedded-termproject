@@ -1,0 +1,119 @@
+pixel_frame: top_camera_pixel
+target_frame: base_link
+units: m
+image_width: 640
+image_height: 480
+reference:
+  pixel_uv:
+  - 284.0
+  - 236.0
+  base_xy_m:
+  - 0.27
+  - 0.0
+  checker_cell_m: 0.06
+  convention: image-up=+X, image-left=+Y; dc is right-positive, dr is down-positive
+H_pixel_to_base:
+- - 9.376837339404766e-05
+  - -0.00128517062819446
+  - 0.5629437836469423
+- - -0.0016992922652710853
+  - 2.2069272741323354e-07
+  - 0.47964248402231574
+- - 0.0002200946804901092
+  - -4.9132529146412794e-06
+  - 1.0
+H_base_to_pixel:
+- - -1.1134778700315318
+  - -554.041304315531
+  - 266.36857289802776
+- - -779.7588503272096
+  - 13.018262971833543
+  - 432.71628554592314
+- - -0.003586081888050099
+  - 0.12200550587014007
+  - 0.9434997386065734
+fit:
+  method: RANSAC
+  threshold_mm: 5.0
+  inlier_count: 7
+  point_count: 7
+  rms_error_mm: 1.727507841715541
+  max_error_mm: 2.7501676361410343
+points:
+- pixel_uv:
+  - 284.0
+  - 236.0
+  grid_offset_dc_dr:
+  - 0
+  - 0
+  base_xy_m:
+  - 0.27
+  - 0.0
+  reprojection_error_mm: 2.7501676361410343
+  inlier: true
+- pixel_uv:
+  - 358.0
+  - 287.0
+  grid_offset_dc_dr:
+  - 2
+  - 1
+  base_xy_m:
+  - 0.21000000000000002
+  - -0.12
+  reprojection_error_mm: 1.4462563134460376
+  inlier: true
+- pixel_uv:
+  - 172.0
+  - 185.0
+  grid_offset_dc_dr:
+  - -3
+  - -1
+  base_xy_m:
+  - 0.33
+  - 0.18
+  reprojection_error_mm: 1.115862345597313
+  inlier: true
+- pixel_uv:
+  - 397.0
+  - 137.0
+  grid_offset_dc_dr:
+  - 3
+  - -2
+  base_xy_m:
+  - 0.39
+  - -0.18
+  reprojection_error_mm: 0.6625884104898172
+  inlier: true
+- pixel_uv:
+  - 137.0
+  - 375.0
+  grid_offset_dc_dr:
+  - -4
+  - 3
+  base_xy_m:
+  - 0.09000000000000002
+  - 0.24
+  reprojection_error_mm: 1.273312412737898
+  inlier: true
+- pixel_uv:
+  - 245.0
+  - 234.0
+  grid_offset_dc_dr:
+  - -1
+  - 0
+  base_xy_m:
+  - 0.27
+  - 0.06
+  reprojection_error_mm: 0.9114741449786137
+  inlier: true
+- pixel_uv:
+  - 282.0
+  - 337.0
+  grid_offset_dc_dr:
+  - 0
+  - 2
+  base_xy_m:
+  - 0.15000000000000002
+  - 0.0
+  reprojection_error_mm: 2.6643239776398175
+  inlier: true

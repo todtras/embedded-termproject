@@ -10,7 +10,8 @@ Jetson은 **9주차 `arm_io`**(`/dev/ttyACM0` 독점)와 **카메라(CSI, Jetson
 | 1 | `arm_io` | 계속 실행 |
 | 2 | 확인·토크 조작 | |
 | 3 | 카메라 `/top_cam` (7주차) | 계속 실행 |
-| 4 | C의 큐브 인식 → `/cube/pose` | 계속 실행. Jetson에서 돌리기 권장 (영상 대신 좌표만 네트워크로) |
+| 4 | C의 호모그래피 보정 `camera_calibration.py` | **Jetson 모니터 앞**에서 한 번 (창 띄움) |
+| 5 | C의 큐브 인식 → `/cube/pose` | **아직 코드 없음**. 생기면 계속 실행 |
 
 ---
 
@@ -143,23 +144,67 @@ ros2 run week07_vision_control top_camera_publisher
 - `Topcam frame read failed`면 카메라 케이블, `ls /dev/video*`, 다른 프로그램이 카메라를 쓰는지 (7주차 `yolo_pose_live.py` 등 끄기)
 - `GStreamer False`면 CSI를 못 엶 → 시스템 OpenCV(`/usr/bin/python3`)로 실행되는지 확인 (venv에서 pip `opencv-python`이 덮어쓰면 GStreamer 없음)
 
-## 4. 터미널 4 — 큐브 인식 `/cube/pose` (C 담당)
+## 4. 터미널 4 — 호모그래피 보정 `camera_calibration.py` (C, 모니터 앞)
 
-C의 `cube_detector`(호모그래피 보정 포함)는 아직 저장소에 없습니다. **C가 Jetson에서 실행 명령을 채울 것.**
+`/top_cam`을 받아 한 장을 멈추고, 체커보드 교점을 클릭해 픽셀 → base_link(m) 호모그래피를 만듭니다. **OpenCV 창을 띄우므로 SSH 말고 Jetson 모니터 앞 터미널에서** (`echo $DISPLAY` 값 있어야 함). 3절 카메라가 켜져 있어야 합니다.
+
+준비:
+- 카메라를 **최종 위치에 고정** (이후 건드리면 보정 다시)
+- 작업판에 체커보드(한 칸 **60 mm**)와 빨간 기준점이 카메라에 다 보이게. 빨간 점 = base_link **(0.270, 0.000) m**
+- 로봇팔은 카메라 시야 밖
+
 ```bash
-# [ENV] 후
-#   예) ros2 run <C 패키지> cube_detector
+cd ~/embedded-termproject && git pull            # camera_calibration.py 받기 (a/env)
+source ~/ros2_base/install/setup.bash
+export ROS_DOMAIN_ID=12 ROS_LOCALHOST_ONLY=0 RMW_IMPLEMENTATION=rmw_fastrtps_cpp
+python3 camera_calibration.py --output real/config/calib.yaml
 ```
-- 출력: `/cube/pose`(PoseStamped, frame `base_link`, x·y 미터, yaw 쿼터니언), `/cube/detected`(Bool)
-- PC에서 확인: `ros2 topic echo /cube/pose --once`, `ros2 topic hz /cube/pose`
-- PC에서 돌려도 되지만 그러면 `/top_cam` 영상(640×480×3 × 20 Hz ≈ 18 MB/s)이 네트워크로 갑니다. 유선이면 버티지만 지연이 늘어 지연 측정·정책에 불리 → **Jetson 권장**
+시스템 `python3`로 실행 (venv 아님 — `cv_bridge`·GUI OpenCV가 시스템에 있음).
 
-## 5. 정리
+창에서 하는 순서:
+1. 체커보드와 빨간 점이 다 보이는지 확인 → **SPACE**로 화면 고정
+2. 빨간 점 중심 클릭 → **R** (기준점)
+3. 다른 교점 클릭 → **A** → 터미널에 `dc dr` 입력
+   - `dc` = 빨간 점에서 **오른쪽으로** 몇 칸 (왼쪽이면 음수)
+   - `dr` = 빨간 점에서 **아래로** 몇 칸 (위면 음수)
+   - 예: 왼쪽 2칸, 아래 1칸 → `-2 1`
+   - 화면 위쪽 = +X, 왼쪽 = +Y
+4. 작업판 전체에 고르게 **5개 이상** 더 (기준점 포함 6개 이상, 네 모서리 쪽 꼭 포함). 잘못 찍으면 **U**
+5. **C** → 계산·저장. 터미널에 점마다 오차, **RMS / 최대 오차(mm)** 출력 → B에게 불러 주기
+   - OUTLIER가 나오거나 최대 오차가 5 mm를 넘으면 그 점을 다시 찍거나 점을 늘려서 다시
+6. **Q** 종료
+
+결과: `~/embedded-termproject/real/config/calib.yaml` (`H_pixel_to_base` 등). 정리 때 커밋:
+```bash
+cd ~/embedded-termproject
+git add real/config/calib.yaml
+git commit -m "real: 12/2 카메라 호모그래피 보정"
+git push origin a/env
+```
+(Jetson에서 push하려면 토큰이 **Read and write**여야 함. 안 되면 파일을 USB로 PC에 옮겨서 PC에서 커밋)
+
+> 보정점 오차가 작아도 실제 큐브 위치 오차가 ±5 mm 안이라는 보장은 아닙니다. 큐브 5곳 검증은 인식 노드(5절)가 생긴 뒤에.
+
+## 5. 터미널 5 — 큐브 인식 `/cube/pose` (C 담당, 아직 없음)
+
+C가 올린 건 보정 스크립트뿐이고, `/cube/pose`를 내는 노드는 **아직 저장소에 없습니다**. 6번 정책 시험에 꼭 필요합니다.
+
+인식 노드가 해야 할 것 (팀가이드 2장):
+- 입력: `/top_cam` + 4절 `calib.yaml`의 `H_pixel_to_base`
+- 출력: `/cube/pose`(PoseStamped, frame `base_link`, position x·y 미터, orientation = yaw 쿼터니언, stamp = 촬영 시각), `/cube/detected`(Bool)
+
+```bash
+# [ENV] 후 — C가 실행 명령 채울 것
+```
+- PC에서 확인: `ros2 topic echo /cube/pose --once`, `ros2 topic hz /cube/pose`
+- Jetson에서 돌리기 권장 (PC에서 돌리면 `/top_cam` 영상 약 18 MB/s가 네트워크로 감)
+
+## 6. 정리
 
 ```bash
 ros2 service call /robot/set_torque std_srvs/srv/SetBool "{data: false}"   # 팔 받치고
 ```
-터미널 4 → 3 → 1 순서로 Ctrl+C → 로봇 전원 OFF.
+터미널 5 → 3 → 1 순서로 Ctrl+C → 로봇 전원 OFF.
 
 ## 막혔을 때
 

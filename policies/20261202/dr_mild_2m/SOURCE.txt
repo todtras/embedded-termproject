@@ -1,0 +1,5 @@
+run: runs/20261202_A_v40_dr_mild_2000k_s4 (seed 4, 200만 Step)
+DR: cube_pos_noise_m=0.0025, action_delay_steps=[0, 1], 마찰 0.7~1.3, 무게 9~13 g, 관측 잡음 3 mm
+평가(결정적, seed 0-9 + 100-119):
+  약한 DR 시뮬: 27/30 (90%)
+  전체 DR 시뮬(편향 5 mm, 지연 0~2): 17/30 (57%)  ← dr_best(15/30)보다도 좋음

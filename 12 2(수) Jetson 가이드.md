@@ -35,6 +35,14 @@ ls ~/week9/install/week09_mujoco_ros   # 있으면 건너뛰기
 
 저장소의 `jetson/week09_mujoco_ros/`가 9주차 패키지에서 `arm_io`만 남긴 것입니다 (`arm_io.py`, `hardware_interface.py`, `joints.yaml` 원본 그대로, TODO 없음).
 
+저장소가 **비공개**라 clone할 때 아이디·비밀번호를 묻습니다. GitHub는 비밀번호(패스키 포함)를 git에 받지 않으므로 **비밀번호 칸에 토큰**을 넣습니다.
+- 토큰 만들기 (내 폰·노트북 브라우저): GitHub → Settings → Developer settings → Personal access tokens → **Fine-grained tokens** → Generate new token
+  - Repository access: Only select repositories → `todtras/embedded-termproject`
+  - Permissions → Repository → **Contents: Read-only** (PC에서 push까지 할 거면 Read and write)
+  - Expiration: 7일 정도
+- clone 때 Username = GitHub 아이디, Password = 토큰(`github_pat_...`) 붙여 넣기 (화면에 안 보이는 게 정상)
+- 실습실 기기에 토큰이 남지 않게, 끝나면 GitHub에서 토큰 삭제
+
 가져오기·빌드 (Jetson):
 ```bash
 cd ~

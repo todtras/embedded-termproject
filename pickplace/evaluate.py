@@ -8,10 +8,10 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 import torch
-from stable_baselines3 import SAC
 
 from .env import PickPlaceEnv
 from .fsm import Stage
+from .policy import load_for_inference
 
 
 def evaluate(model, env, seeds=range(10), on_step=None):
@@ -54,7 +54,7 @@ def run_cli(description, recorder=None):
     args = parser.parse_args()
     config = args.config or args.policy.with_name("config.yaml")
     torch.set_num_threads(1)
-    model = SAC.load(args.policy, device="cpu")
+    model = load_for_inference(args.policy)
     env = PickPlaceEnv(config_path=config, render_mode="rgb_array" if recorder else None)
     out = args.out or args.policy.parent / ("recording" if recorder else "evaluation")
     # 실패한 실행은 완료된 결과와 구분하고 이전 실행을 덮어쓰지 않는다.

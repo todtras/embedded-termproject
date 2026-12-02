@@ -44,7 +44,8 @@ class PolicyController:
     """관절각 + 카메라 값 → 관절 명령. ROS와 무관한 핵심 (시뮬 검증과 실물이 같이 쓴다)."""
 
     def __init__(self, policy_path: str, config_path: str | None = None,
-                 grip_closed_cmd: float | None = None, grip_open_cmd: float | None = None) -> None:
+                 grip_closed_cmd: float | None = None, grip_open_cmd: float | None = None,
+                 grip_offset: float = 0.0) -> None:
         from stable_baselines3 import SAC
         # 시뮬 모델은 FK·IK 계산용으로만 쓴다 (물리 Step 안 함)
         self.kin = PickPlaceEnv(config_path=config_path)
@@ -53,6 +54,8 @@ class PolicyController:
         self.tracker = StageTracker(self.cfg)
         self.grip_open_cmd = self.kin._open_rad if grip_open_cmd is None else float(grip_open_cmd)
         self.grip_closed_cmd = self.kin._closed_rad if grip_closed_cmd is None else float(grip_closed_cmd)
+        # 실물 그리퍼 각 - grip_offset = 시뮬 그리퍼 각 (FSM·관측용). 12/2 실측: 큐브 쥔 각 실물 0.318 / 시뮬 0.062
+        self.grip_offset = float(grip_offset)
         self.eef_target = np.zeros(3)
         self.roll_target = 0.0
         self.grip_close_cmd = False
@@ -95,7 +98,9 @@ class PolicyController:
 
     def signals(self, q: np.ndarray, cube_xy, cube_yaw) -> Signals:
         visible = not self.tracker.grasped          # 잡는 동안은 카메라를 안 믿음 (시뮬과 같음)
-        return Signals(q=np.asarray(q, dtype=np.float64), tip_xyz=self.tip_xyz(q),
+        q = np.array(q, dtype=np.float64)
+        q[GRIPPER] -= self.grip_offset              # 실물 그리퍼 0점 → 시뮬 기준
+        return Signals(q=q, tip_xyz=self.tip_xyz(q),
                        cube_xy=None if (cube_xy is None or not visible) else np.asarray(cube_xy, dtype=np.float64),
                        cube_yaw=None if (cube_yaw is None or not visible) else float(cube_yaw),
                        grip_close_cmd=self.grip_close_cmd)
@@ -214,7 +219,7 @@ def cmd_run(args) -> None:
         sys.exit("rclpy가 없습니다. ROS 2 환경(source install/setup.bash)에서 실행하세요.")
 
     ctl = PolicyController(args.policy, args.config, grip_closed_cmd=args.grip_closed_cmd,
-                           grip_open_cmd=args.grip_open_cmd)
+                           grip_open_cmd=args.grip_open_cmd, grip_offset=args.grip_offset)
     rclpy.init()
     node = Node("real_policy")
     st = {"q": None, "pose": None, "pose_t": 0.0, "detected": True}
@@ -338,8 +343,11 @@ def main() -> None:
     r.add_argument("--max-steps", type=int, default=600, help="600 = 30초 (시뮬 에피소드 길이)")
     r.add_argument("--stop-at-hold", action="store_true")
     r.add_argument("--pose-topic", default="/cube/pose")
-    r.add_argument("--grip-open-cmd", type=float, default=0.80, help="실물 그리퍼 열림 명령 (6주차 0.80)")
+    r.add_argument("--grip-open-cmd", type=float, default=1.056,
+                   help="실물 그리퍼 열림 명령. 시뮬 열림 0.80 + grip-offset 0.256 (6주차 값 0.80은 시뮬 기준 덜 열림)")
     r.add_argument("--grip-closed-cmd", type=float, default=0.00, help="실물 그리퍼 닫힘 명령 (6주차 0.00)")
+    r.add_argument("--grip-offset", type=float, default=0.256,
+                   help="실물 그리퍼 각 - 시뮬 그리퍼 각 (12/2 실측: 큐브 쥔 각 0.318 - 시뮬 0.062)")
     r.add_argument("--out", default=str(ROOT / "runs" / "real_logs"))
     args = p.parse_args()
     {"sim": cmd_sim, "run": cmd_run}[args.cmd](args)

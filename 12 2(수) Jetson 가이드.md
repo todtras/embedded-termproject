@@ -11,7 +11,7 @@ Jetson은 **9주차 `arm_io`**(`/dev/ttyACM0` 독점)와 **카메라(CSI, Jetson
 | 2 | 확인·토크 조작 | |
 | 3 | 카메라 `/top_cam` (7주차) | 계속 실행 |
 | 4 | C의 호모그래피 보정 `camera_calibration.py` | **Jetson 모니터 앞**에서 한 번 (창 띄움) |
-| 5 | C의 큐브 인식 → `/cube/pose` | **아직 코드 없음**. 생기면 계속 실행 |
+| 5 | 큐브 인식 `tools/cube_detector.py` → `/cube/pose` | 계속 실행 (처음엔 모니터 앞에서 색 맞추기) |
 
 ---
 
@@ -185,19 +185,46 @@ git push origin a/env
 
 > 보정점 오차가 작아도 실제 큐브 위치 오차가 ±5 mm 안이라는 보장은 아닙니다. 큐브 5곳 검증은 인식 노드(5절)가 생긴 뒤에.
 
-## 5. 터미널 5 — 큐브 인식 `/cube/pose` (C 담당, 아직 없음)
+## 5. 터미널 5 — 큐브 인식 `tools/cube_detector.py` (계속 실행)
 
-C가 올린 건 보정 스크립트뿐이고, `/cube/pose`를 내는 노드는 **아직 저장소에 없습니다**. 6번 정책 시험에 꼭 필요합니다.
+`/top_cam` → 큐브 색 마스크 → 가장 큰 덩어리의 중심·회전 → 4절 `calib.yaml` 호모그래피로 base_link 좌표 → `/cube/pose`, `/cube/detected` (팀가이드 2.10 형식). 4절 보정이 먼저 끝나 있어야 합니다.
 
-인식 노드가 해야 할 것 (팀가이드 2장):
-- 입력: `/top_cam` + 4절 `calib.yaml`의 `H_pixel_to_base`
-- 출력: `/cube/pose`(PoseStamped, frame `base_link`, position x·y 미터, orientation = yaw 쿼터니언, stamp = 촬영 시각), `/cube/detected`(Bool)
-
+**처음엔 모니터 앞에서 `--show`로 색부터 맞추기:**
 ```bash
-# [ENV] 후 — C가 실행 명령 채울 것
+cd ~/embedded-termproject && git pull
+source ~/ros2_base/install/setup.bash
+export ROS_DOMAIN_ID=12 ROS_LOCALHOST_ONLY=0 RMW_IMPLEMENTATION=rmw_fastrtps_cpp
+python3 tools/cube_detector.py --calib real/config/calib.yaml --color red --show --print
 ```
-- PC에서 확인: `ros2 topic echo /cube/pose --once`, `ros2 topic hz /cube/pose`
-- Jetson에서 돌리기 권장 (PC에서 돌리면 `/top_cam` 영상 약 18 MB/s가 네트워크로 감)
+- `--color`는 **실제 큐브 색**으로: `red` / `green` / `blue` / `yellow`
+- 창 왼쪽 = 영상 + 초록 상자, 오른쪽 = 마스크(흰색 = 큐브로 본 곳). **큐브만 하얗게** 나와야 함
+- 큐브가 안 잡히거나 다른 게 잡히면: 창에서 **큐브를 클릭** → 터미널에 `HSV = (h, s, v)` 출력 → 그 값 주변으로 직접 범위 지정
+  ```bash
+  # 예: 큐브 HSV가 (5, 180, 150) 근처면
+  python3 tools/cube_detector.py --calib real/config/calib.yaml --hsv 0 120 80 12 255 255 --show --print
+  ```
+  (빨강이 H 170~179 쪽이면 `--hsv 170 120 80 179 255 255`)
+- 작은 잡음이 잡히면 `--min-area 150`처럼 올리기
+- 터미널 `--print` 출력: `큐브 x=… mm y=… mm yaw=… deg` → PC 가이드 1절의 **5곳 오차 측정**에 이 값을 씀
+
+**실습 중에는 창 없이 (SSH도 가능):**
+```bash
+python3 tools/cube_detector.py --calib real/config/calib.yaml --color red --print   # 위에서 맞춘 색 옵션 그대로
+```
+
+**위치가 바깥쪽일수록 한 방향으로 틀리면** (큐브 윗면이 작업면보다 25 mm 높아서 생기는 시차):
+- 기본은 시뮬 카메라 위치 (x 290.8, y 38.2 mm, 높이 514 mm)로 보정함. 실제 카메라 위치를 자로 재서 넣기:
+  `--cam-x-mm 290 --cam-y-mm 40 --cam-h-mm 500`
+- 바깥쪽 오차가 남으면 `--feature-h-mm`를 20 → 25 (더 당김) / 15 (덜 당김)
+
+확인 (PC 또는 터미널 2):
+```bash
+ros2 topic hz /cube/pose          # 약 20 Hz (큐브 보일 때만 발행)
+ros2 topic echo /cube/pose --once # frame_id: base_link, x·y 미터
+ros2 topic echo /cube/detected
+```
+- yaw는 정육면체라 90° 주기 → −45° ~ +45°로만 나오는 게 정상
+- `영상 … != 보정 …` 경고가 뜨면 카메라 해상도가 보정 때와 다름 → 4절 보정 다시
 
 ## 6. 정리
 

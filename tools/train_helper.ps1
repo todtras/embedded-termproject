@@ -23,7 +23,7 @@ $jobs = @(
 New-Item -ItemType Directory -Force runs | Out-Null
 foreach ($j in $jobs) {
     $argList = $common + @("--seed", "$($j.seed)", "--out", "runs/$($j.name)", "--set") + $j.set
-    Start-Process -FilePath $py -ArgumentList $argList -NoNewWindow `
+    Start-Process -FilePath $py -ArgumentList $argList -WindowStyle Hidden `
         -RedirectStandardOutput "runs\$($j.name).log" -RedirectStandardError "runs\$($j.name).err.log"
     Write-Host "시작: $($j.name)"
     Start-Sleep -Seconds 5

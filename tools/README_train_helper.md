@@ -21,14 +21,23 @@ A의 PC에서 돌리는 것과 **겹치지 않는** 작업만 모아 둔 안내�
 
 ## 준비 (처음 한 번)
 
+필요한 것: Windows, Git, **Python 3.12** (python.org에서 설치할 때 "Add python.exe to PATH" 체크).
+저장소가 비공개라 **A가 GitHub 저장소에 협업자로 초대**해 줘야 clone돼요(또는 A가 준 토큰 사용).
+
+PowerShell을 열고:
 ```powershell
 git clone -b a/env https://github.com/todtras/embedded-termproject.git
 cd embedded-termproject
 python -m venv .venv
+Set-ExecutionPolicy -Scope Process Bypass
 .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 ```
-Python 3.12 권장. 비공개 저장소라 clone할 때 GitHub 토큰이 필요하면 A에게 물어보세요.
+- `python --version`이 3.12.x인지 먼저 확인. 다른 버전이면 `py -3.12 -m venv .venv`.
+- `pip install`은 torch 때문에 몇 분 걸려요.
+- 프롬프트 앞에 `(.venv)`가 보이면 준비된 상태예요. **아래 명령은 모두 이 창에서** 실행하세요(새 창을 열면 `Set-ExecutionPolicy`와 `Activate.ps1`을 다시).
+
+**절전 끄기:** 설정 → 시스템 → 전원 → "절전 모드" 를 "안 함"으로. PC가 잠들면 학습이 멈춰요.
 
 확인 (1분 안에 끝나야 함):
 ```powershell
@@ -49,7 +58,15 @@ Get-Content runs\20261203_H_bias4_delay24_s7.log -Tail 2
 첫 줄 `overrides=[...]`에 `cube_pos_noise_m=0.004`, `action_delay_steps=[2, 4]`가 있어야 해요.
 `success=` 값이 시간이 지나며 오르면 정상이에요.
 
+**끝났는지 보기:** 로그 마지막 줄이 `EVAL seed0-9: success .../10 ...`이면 끝난 거예요. `[2000000]`까지 가기 전엔 진행 중.
+한 번에 보기:
+```powershell
+Get-ChildItem runs\20261203_H_*.log | Where-Object Name -notlike '*.err.log' | ForEach-Object { $_.Name; Get-Content $_ -Tail 1 }
+```
+`.log`에 아무것도 안 쌓이면 같은 이름의 `.err.log`를 열어서 오류 내용을 A에게 보내 주세요.
+
 중간에 PC를 꺼야 하면 그냥 끄면 돼요(이어서 하기는 안 됨, 처음부터 다시).
+PowerShell 창은 닫아도 학습은 계속돼요. 멈추려면 작업 관리자에서 `python.exe`를 끝내면 돼요.
 
 ## 끝나면 보내 줄 것
 

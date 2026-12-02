@@ -3,7 +3,7 @@
 기준 문서: `12 2(수) 실물 실습 가이드.md`, 9주차 진행가이드 7장
 
 Jetson은 **9주차 `arm_io` 하나만** 실행합니다 (`/dev/ttyACM0` 독점).
-저장소 받기, pip 설치, 측정·정책 스크립트는 모두 노트북 WSL(Ubuntu-24.04)에서 합니다 (`12 2(수) PC 가이드.md`).
+저장소 받기, pip 설치, 카메라, 측정·정책 스크립트는 모두 실습실 PC에서 합니다 (`12 2(수) PC 가이드.md`).
 
 ---
 
@@ -80,7 +80,7 @@ ros2 topic hz /real/joint_states     # 약 20 Hz
 ros2 node list                       # PC 노드(/cube_detector 등)도 보이면 연결 OK
 ```
 
-토크 켜기 / 끄기 (노트북에서 불러도 같음):
+토크 켜기 / 끄기 (PC에서 불러도 같음):
 ```bash
 ros2 service call /robot/set_torque std_srvs/srv/SetBool "{data: true}"
 ros2 service call /robot/set_torque std_srvs/srv/SetBool "{data: false}"
@@ -117,6 +117,6 @@ ros2 service call /robot/set_torque std_srvs/srv/SetBool "{data: false}"   # 팔
 | 증상 | 확인 |
 |---|---|
 | `arm_io`가 포트 못 엶 | `ls -l /dev/ttyACM0`, 다른 프로세스가 쓰는지 `sudo fuser /dev/ttyACM0`, USB 다시 꽂기 |
-| 노트북에서 `/real/joint_states` 안 보임 | 양쪽 `ROS_DOMAIN_ID=12`, `ROS_LOCALHOST_ONLY=0`, 같은 네트워크인지 (`ping <노트북 IP>`, 노트북 WSL이 mirrored인지) |
+| PC에서 `/real/joint_states` 안 보임 | 양쪽 `ROS_DOMAIN_ID=12`, `ROS_LOCALHOST_ONLY=0`, 같은 네트워크인지 (`ping <PC IP>`) |
 | 서비스 호출 무응답 | `ros2 service list \| grep torque`, `arm_io` 살아 있는지 |
 | 서보가 뜨거움 | 토크 OFF 후 잠깐 쉬기, 그리퍼 닫은 채 두지 않기 |

@@ -149,8 +149,10 @@ def cmd_step(args) -> None:
             if now >= next_pub:                       # 정책처럼 50 ms마다 목표 발행
                 msg = JointState()
                 msg.header.stamp = node.get_clock().now().to_msg()
-                msg.name = list(ROBOT_JOINT_NAMES)
-                msg.position = [float(v) for v in target]
+                # 잴 관절 하나만 보냄 (arm_io는 나머지 목표 유지). 6개 다 보내면 다른 관절이 허용 범위
+                # 밖일 때(예: 그리퍼 닫힘이 하한 밖) arm_io가 명령 전체를 거부함
+                msg.name = [args.joint]
+                msg.position = [float(target[j])]
                 pub.publish(msg)
                 next_pub += STEP_S
             rclpy.spin_once(node, timeout_sec=0.002)

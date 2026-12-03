@@ -1,0 +1,9 @@
+대상: T:/runs/20261203_A_v52_cmd_bias4_delay33_2000k_s4/policy_final.zip
+  지금까지의 시뮬 가정 (지연 3, 드라이버 없음)          14/30  최고 단계 {'HOLD': 24, 'GRASP': 1, 'APPROACH': 5}
+  12/2 실물 재현 (지연 2 + old 드라이버)         19/30  최고 단계 {'HOLD': 25, 'APPROACH': 4, 'GRASP': 1}
+  속도 상한만 올림 (지연 2, 가속도 old)            21/30  최고 단계 {'HOLD': 25, 'APPROACH': 3, 'PLACE': 1, 'TRANSPORT': 1}
+  12/3 수정 전부 (지연 2 + new 드라이버)         18/30  최고 단계 {'HOLD': 25, 'APPROACH': 3, 'GRASP': 1, 'LIFT': 1}
+  수정 + 전송 지연 1 Step                    20/30  최고 단계 {'GRASP': 1, 'HOLD': 24, 'APPROACH': 3, 'PLACE': 1, 'LIFT': 1}
+  수정 + 전송 지연 0                         13/30  최고 단계 {'APPROACH': 8, 'HOLD': 18, 'TRANSPORT': 1, 'GRASP': 2, 'LIFT': 1}
+  드라이버 없음 + 지연 0 (상한)                   7/30  최고 단계 {'APPROACH': 5, 'LIFT': 9, 'HOLD': 12, 'TRANSPORT': 1, 'GRASP': 3}
+(209초)

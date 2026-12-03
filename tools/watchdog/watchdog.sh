@@ -17,6 +17,7 @@ JOBS=(
   "20261202_A_v49_dr_delay13_2000k_s4|4|domain_rand.enabled=true;domain_rand.cube_pos_noise_m=0.0025;domain_rand.action_delay_steps=[1, 3]"
   "20261202_A_v50_dr_bias4_delay24_2000k_s6|6|domain_rand.enabled=true;domain_rand.cube_pos_noise_m=0.004;domain_rand.action_delay_steps=[2, 4]"
 )
+[ -n "$ONLY_EXTRA" ] && JOBS=()   # 두 번째 감시 인스턴스: jobs_extra.txt만
 [ -f $L/jobs_extra.txt ] && while IFS= read -r line; do [ -n "$line" ] && JOBS+=("$line"); done < $L/jobs_extra.txt
 
 say() { echo "$(date '+%m-%d %H:%M') $*" | tee -a $LOG; }

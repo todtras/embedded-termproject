@@ -115,7 +115,7 @@ def main() -> int:
     import rclpy
     from geometry_msgs.msg import PoseStamped
     from rclpy.node import Node
-    from rclpy.qos import qos_profile_sensor_data
+    from rclpy.qos import QoSProfile, qos_profile_sensor_data
     from sensor_msgs.msg import Image
     from std_msgs.msg import Bool
 
@@ -171,7 +171,10 @@ def main() -> int:
             cv2.imshow("cube_detector", np.hstack([view, cv2.cvtColor(mask, cv2.COLOR_GRAY2BGR)]))
             cv2.waitKey(1)
 
-    node.create_subscription(Image, args.topic, on_image, qos_profile_sensor_data)
+    # 처리가 밀려도 가장 최근 프레임만 본다 (옛 프레임 큐 = 카메라 지연)
+    latest = QoSProfile(depth=1, reliability=qos_profile_sensor_data.reliability,
+                        durability=qos_profile_sensor_data.durability, history=qos_profile_sensor_data.history)
+    node.create_subscription(Image, args.topic, on_image, latest)
     node.get_logger().info(f"{args.topic} -> /cube/pose, /cube/detected (색 {args.hsv or args.color}, 보정 {args.calib})")
     try:
         rclpy.spin(node)

@@ -1,0 +1,9 @@
+대상: T:/runs/20261204_A_v54_ft51s4_drv_delay13_3000k/policy_final.zip
+  지금까지의 시뮬 가정 (지연 3, 드라이버 없음)          19/30  최고 단계 {'HOLD': 29, 'TRANSPORT': 1}
+  12/2 실물 재현 (지연 2 + old 드라이버)         19/30  최고 단계 {'HOLD': 24, 'LIFT': 2, 'TRANSPORT': 2, 'GRASP': 1, 'PLACE': 1}
+  속도 상한만 올림 (지연 2, 가속도 old)            25/30  최고 단계 {'HOLD': 30}
+  12/3 수정 전부 (지연 2 + new 드라이버)         25/30  최고 단계 {'HOLD': 28, 'GRASP': 1, 'TRANSPORT': 1}
+  수정 + 전송 지연 1 Step                    27/30  최고 단계 {'HOLD': 28, 'APPROACH': 1, 'LIFT': 1}
+  수정 + 전송 지연 0                         22/30  최고 단계 {'HOLD': 25, 'GRASP': 3, 'APPROACH': 2}
+  드라이버 없음 + 지연 0 (상한)                   9/30  최고 단계 {'HOLD': 19, 'GRASP': 1, 'LIFT': 5, 'APPROACH': 2, 'TRANSPORT': 3}
+(167초)

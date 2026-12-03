@@ -1,0 +1,9 @@
+대상: C:/Users/user/runs_local/20261202_A_v49_dr_delay13_2000k_s4/policy_final.zip
+  지금까지의 시뮬 가정 (지연 3, 드라이버 없음)           1/30  최고 단계 {'GRASP': 5, 'HOLD': 14, 'LIFT': 3, 'APPROACH': 5, 'TRANSPORT': 3}
+  12/2 실물 재현 (지연 2 + old 드라이버)          0/30  최고 단계 {'TRANSPORT': 3, 'HOLD': 9, 'GRASP': 11, 'APPROACH': 2, 'LIFT': 2, 'PLACE': 3}
+  속도 상한만 올림 (지연 2, 가속도 old)             0/30  최고 단계 {'APPROACH': 20, 'GRASP': 8, 'LIFT': 2}
+  12/3 수정 전부 (지연 2 + new 드라이버)          4/30  최고 단계 {'PLACE': 3, 'HOLD': 16, 'TRANSPORT': 2, 'GRASP': 3, 'APPROACH': 3, 'LIFT': 3}
+  수정 + 전송 지연 1 Step                     5/30  최고 단계 {'APPROACH': 3, 'HOLD': 24, 'GRASP': 1, 'LIFT': 1, 'TRANSPORT': 1}
+  수정 + 전송 지연 0                         15/30  최고 단계 {'HOLD': 23, 'PLACE': 3, 'GRASP': 2, 'LIFT': 2}
+  드라이버 없음 + 지연 0 (상한)                   8/30  최고 단계 {'HOLD': 18, 'PLACE': 2, 'LIFT': 1, 'TRANSPORT': 2, 'APPROACH': 6, 'GRASP': 1}
+(515초)

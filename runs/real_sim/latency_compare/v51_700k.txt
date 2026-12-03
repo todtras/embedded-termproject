@@ -1,0 +1,9 @@
+대상: C:/Users/user/AppData/Local/Temp/claude/b9646a5621c0d314/6056a9b9-af05-4ebb-9a90-2e33e32743c7/scratchpad/cmp/v51_policy_700000_steps.zip
+  지금까지의 시뮬 가정 (지연 3, 드라이버 없음)          14/30  최고 단계 {'HOLD': 23, 'APPROACH': 4, 'TRANSPORT': 1, 'LIFT': 2}
+  12/2 실물 재현 (지연 2 + old 드라이버)         17/30  최고 단계 {'HOLD': 21, 'LIFT': 2, 'PLACE': 2, 'TRANSPORT': 1, 'APPROACH': 3, 'GRASP': 1}
+  속도 상한만 올림 (지연 2, 가속도 old)            17/30  최고 단계 {'HOLD': 27, 'GRASP': 2, 'APPROACH': 1}
+  12/3 수정 전부 (지연 2 + new 드라이버)         17/30  최고 단계 {'HOLD': 26, 'TRANSPORT': 2, 'LIFT': 1, 'APPROACH': 1}
+  수정 + 전송 지연 1 Step                    18/30  최고 단계 {'HOLD': 26, 'APPROACH': 2, 'TRANSPORT': 1, 'LIFT': 1}
+  수정 + 전송 지연 0                         20/30  최고 단계 {'HOLD': 27, 'TRANSPORT': 1, 'LIFT': 1, 'APPROACH': 1}
+  드라이버 없음 + 지연 0 (상한)                   9/30  최고 단계 {'HOLD': 23, 'TRANSPORT': 2, 'APPROACH': 3, 'LIFT': 2}
+(301초)

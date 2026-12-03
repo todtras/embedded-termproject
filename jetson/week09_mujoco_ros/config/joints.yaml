@@ -38,13 +38,15 @@ limit_rad:
   wrist_roll: [-2.74385, 2.84121]
   gripper: [-0.174533, 1.74533]
 
+# 12/3 A: 0.35~0.6이면 시뮬 정책(관절 속도 상위 5% 1~1.7 rad/s)보다 훨씬 느려서 실물이 명령을 못 따라가
+# 지연이 커진다(12/2 계단 응답 0.2~0.55 rad/s). 시뮬 수준으로 올림. 처음 시험 때는 주변을 비우고 볼 것.
 max_vel_rad_s:
-  shoulder_pan: 0.35
-  shoulder_lift: 0.35
-  elbow_flex: 0.35
-  wrist_flex: 0.45
-  wrist_roll: 0.55
-  gripper: 0.60
+  shoulder_pan: 2.0
+  shoulder_lift: 2.0
+  elbow_flex: 2.0
+  wrist_flex: 2.5
+  wrist_roll: 3.0
+  gripper: 3.0
 
 device: /dev/ttyACM0
 baudrate: 1000000

@@ -195,7 +195,8 @@ class ArmIoNode(Node):
         values = ", ".join(
             f"{name}={position:.3f}" for name, position in accepted.items()
         )
-        self.get_logger().info(f"Accepted real-arm target: {values} rad")
+        # 정책은 20 Hz로 보낸다: 매번 info 로그를 찍으면 콘솔 출력이 제어 루프를 늦춘다 (12/3 A)
+        self.get_logger().debug(f"Accepted real-arm target: {values} rad")
 
     def _control_step(self) -> None:
         """Move the saved command toward the target within velocity limits."""

@@ -24,6 +24,7 @@ from .fsm import Signals, Stage, StageTracker, grip_open_ratio
 from .observation import build_observation, observation_space
 
 ENVIRONMENT_VERSION = "advanced_pickplace_v0"
+SERVO_SPEED = 3000 * 2 * np.pi / 4096       # 서보 write_speed 3000 step/s ≈ 4.6 rad/s (driver DR)
 ROBOT_JOINT_NAMES = (
     "shoulder_pan", "shoulder_lift", "elbow_flex",
     "wrist_flex", "wrist_roll", "gripper",
@@ -164,6 +165,7 @@ class PickPlaceEnv(gym.Env):
         self._nominal_inertia = self.model.body_inertia[self._cube_body].copy()
         self._action_delay = 0
         self._camera_bias = np.zeros(2)
+        self._driver = None
         self._ctrl_queue: deque = deque()
         self._initial_qpos = np.asarray(task["robot"]["initial_qpos"], dtype=np.float64)
 
@@ -302,8 +304,16 @@ class PickPlaceEnv(gym.Env):
         m.body_inertia[self._cube_body] = self._nominal_inertia
         self._action_delay = 0
         self._camera_bias = np.zeros(2)
+        self._driver = None
         if not self._dr_enabled:
             return
+        drv = dr.get("driver")
+        # 12/4: 실물 arm_io(30 Hz, 관절 속도 상한) + 서보 가속도 제한 (tools/real_sim.py와 같은 식)
+        if drv and self.np_random.uniform() < float(drv.get("prob", 1.0)):
+            scale = self.np_random.uniform(*drv.get("vel_scale", [1.0, 1.0]))
+            self._driver = {"vel": np.asarray(drv["vel"], dtype=np.float64) * scale,
+                            "dt": 1.0 / float(drv.get("hz", 30.0)),
+                            "acc": float(self.np_random.uniform(*drv["acc"])) if drv.get("acc") else None}
         rng = self.np_random
         m.geom_friction[self._cube_geom, 0] = self._nominal_friction[0] * rng.uniform(*dr["friction"])
         mass = rng.uniform(*dr["cube_mass_g"]) / 1000.0
@@ -313,6 +323,22 @@ class PickPlaceEnv(gym.Env):
         self._action_delay = int(rng.integers(lo, hi + 1))
         bias = float(dr["cube_pos_noise_m"])          # 호모그래피 보정 오차 (C 목표 ±5 mm)
         self._camera_bias = rng.uniform(-bias, bias, 2)
+
+    def _driver_substep(self, target: np.ndarray) -> None:
+        """물리 한 단계 전: arm_io가 속도 상한만큼 목표에 다가가고, 서보가 가속도 제한으로 따라감."""
+        d, dt = self._driver, float(self.model.opt.timestep)
+        if d["t"] >= d["next"]:
+            d["next"] += d["dt"]
+            d["drv"] = d["drv"] + np.clip(target - d["drv"], -d["vel"] * d["dt"], d["vel"] * d["dt"])
+        if d["acc"] is None:
+            d["servo"] = d["drv"]
+        else:
+            acc, err = d["acc"], d["drv"] - d["servo"]
+            v_des = np.clip(np.sqrt(2 * acc * np.abs(err)) * np.sign(err), -SERVO_SPEED, SERVO_SPEED)
+            d["sv"] = d["sv"] + np.clip(v_des - d["sv"], -acc * dt, acc * dt)
+            d["servo"] = d["servo"] + d["sv"] * dt
+        d["t"] += dt
+        self.data.ctrl[self._act] = d["servo"]
 
     def _truth(self) -> dict[str, Any]:
         fixed, moving, other = self._jaw_contacts()
@@ -380,6 +406,12 @@ class PickPlaceEnv(gym.Env):
         self._judge.reset()
         # 서보 지연: 명령(ctrl)을 action_delay Step 늦게 적용
         self._ctrl_queue = deque([self.data.ctrl[self._act].copy()] * (self._action_delay + 1))
+        if self._driver is not None:
+            d = self._driver
+            d["t"], d["next"] = 0.0, float(self.np_random.uniform(0.0, d["dt"]))
+            d["drv"] = self.data.ctrl[self._act].copy()
+            d["servo"] = d["drv"].copy()
+            d["sv"] = np.zeros_like(d["drv"])
         sig = self._signals()
         self._tracker.update(sig)
         obs = build_observation(sig, self._tracker, self.cfg)
@@ -431,6 +463,8 @@ class PickPlaceEnv(gym.Env):
         self.data.ctrl[self._act] = self._ctrl_queue[0]
 
         for _ in range(self._frame_skip):      # 접촉해도 끝까지 (3.1-4)
+            if self._driver is not None:
+                self._driver_substep(self._ctrl_queue[0])
             mujoco.mj_step(self.model, self.data)
         mujoco.mj_forward(self.model, self.data)
         self._elapsed_steps += 1

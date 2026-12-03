@@ -61,6 +61,9 @@ class PolicyController:
         self.roll_target = 0.0
         self.grip_close_cmd = False
         self.steps = 0
+        # task.control.action_repeat: 정책은 N Tick마다 한 번 결정, 사이 Tick은 같은 행동 (env.step과 같음)
+        self.action_repeat = max(1, int(self.cfg.get("task", {}).get("control", {}).get("action_repeat", 1)))
+        self._held = None    # (obs, action)
 
     # -------------------------------------------------- kinematics (시뮬 모델)
     def _set_q(self, q: np.ndarray) -> None:
@@ -96,6 +99,7 @@ class PolicyController:
         self.roll_target = float(q[WRIST_ROLL])
         self.grip_close_cmd = False
         self.steps = 0
+        self._held = None
 
     def signals(self, q: np.ndarray, cube_xy, cube_yaw) -> Signals:
         visible = not self.tracker.grasped          # 잡는 동안은 카메라를 안 믿음 (시뮬과 같음)
@@ -117,9 +121,13 @@ class PolicyController:
         """한 Step: FSM 갱신 → 관측 → 정책 → 명령. env.step에서 '물리 Step 뒤'와 '다음 행동'을 합친 것."""
         k = self.kin
         sig = self.signals(q, cube_xy, cube_yaw)
-        stage = int(self.tracker.update(sig))
-        obs = build_observation(sig, self.tracker, self.cfg)
-        action = np.clip(np.asarray(self.act(obs, sig, q), dtype=np.float64), -1.0, 1.0)
+        stage = int(self.tracker.update(sig))       # FSM은 매 Tick 갱신 (env._tick과 같음)
+        if self._held is None or self.steps % self.action_repeat == 0:
+            obs = build_observation(sig, self.tracker, self.cfg)
+            action = np.clip(np.asarray(self.act(obs, sig, q), dtype=np.float64), -1.0, 1.0)
+            self._held = (obs, action)
+        else:
+            obs, action = self._held
 
         # 이하 env.step과 같은 식
         prev = self.eef_target.copy()

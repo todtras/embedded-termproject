@@ -129,6 +129,8 @@ class PickPlaceEnv(gym.Env):
         ctrl = task["control"]
         self._action_scale = np.asarray(ctrl["action_scale_m"], dtype=np.float64)
         self._frame_skip = int(ctrl["frame_skip"])
+        # 12/3 실험: 결정 1번의 행동을 이 Tick 수만큼 반복 (1 = 기존). 지연(서보 ~3 Tick)을 결정 1번 안으로 줄이려는 것
+        self._action_repeat = max(1, int(ctrl.get("action_repeat", 1)))
         self._ik_iterations = int(ctrl["ik_iterations"])
         self._ik_damping = float(ctrl["ik_damping"])
         self._max_joint_delta = float(ctrl["max_joint_delta_rad"])
@@ -391,6 +393,19 @@ class PickPlaceEnv(gym.Env):
             raise ValueError("action contains NaN or infinity")
         action = np.clip(action, -1.0, 1.0)
 
+        reward, terms = 0.0, {}
+        for _ in range(self._action_repeat):   # 같은 행동을 action_repeat Tick 동안 (보상은 합)
+            sig, r, t, success, failure_reason, terminated, truncated = self._tick(action)
+            reward += r
+            for k, v in t.items():
+                terms[k] = terms.get(k, 0.0) + v
+            if terminated or truncated:
+                break
+        obs = build_observation(sig, self._tracker, self.cfg)
+        return obs, float(reward), terminated, truncated, self._info(success, failure_reason, terms, float(reward))
+
+    def _tick(self, action: np.ndarray):
+        """제어 1 Tick (50 ms): 목표 누적 → IK → 지연 큐 → 물리 → FSM·보상."""
         # EEF 목표 = 직전 목표 + Δ (측정 위치가 아니라 목표를 누적, 2.7)
         previous_target = self._eef_target.copy()
         target = np.clip(previous_target + action[:3] * self._action_scale,
@@ -438,8 +453,7 @@ class PickPlaceEnv(gym.Env):
         reward, terms = self._reward_function(stage, prev_stage, truth, success, failure, self.cfg)
         if terms.get("r_bonus", 0.0) > 0.0:
             self._bonus_stage = stage
-        obs = build_observation(sig, self._tracker, self.cfg)
-        return obs, float(reward), terminated, truncated, self._info(success, failure_reason, terms, float(reward))
+        return sig, float(reward), terms, success, failure_reason, terminated, truncated
 
     def _info(self, success: bool, failure_reason: Optional[str],
               terms: dict[str, float], reward: float) -> dict[str, Any]:

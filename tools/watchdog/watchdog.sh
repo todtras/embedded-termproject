@@ -5,7 +5,7 @@
 L=/c/Users/user/runs_local
 P=/c/Users/user/venvs/termproject/Scripts/python
 INTERVAL=${INTERVAL:-600}
-COMMON=(--steps 2000000 --every 10000 --checkpoint 100000 --save-buffer 100000
+COMMON=(--steps ${STEPS:-2000000} --every 10000 --checkpoint 100000 --save-buffer 100000
         --demos 300 --demo-ratio 0.25 --pretrain 5000 --curriculum 0.7)
 LOG=$L/watchdog.log
 export PYTHONIOENCODING=utf-8
@@ -18,7 +18,7 @@ JOBS=(
   "20261202_A_v50_dr_bias4_delay24_2000k_s6|6|domain_rand.enabled=true;domain_rand.cube_pos_noise_m=0.004;domain_rand.action_delay_steps=[2, 4]"
 )
 [ -n "$ONLY_EXTRA" ] && JOBS=()   # 두 번째 감시 인스턴스: jobs_extra.txt만
-[ -f $L/jobs_extra.txt ] && while IFS= read -r line; do [ -n "$line" ] && JOBS+=("$line"); done < $L/jobs_extra.txt
+JF=${JOBS_FILE:-$L/jobs_extra.txt}; [ -f $JF ] && while IFS= read -r line; do [ -n "$line" ] && JOBS+=("$line"); done < $JF
 
 say() { echo "$(date '+%m-%d %H:%M') $*" | tee -a $LOG; }
 

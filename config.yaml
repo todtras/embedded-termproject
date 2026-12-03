@@ -61,6 +61,7 @@ task:
     - 0.008
     - 0.005
     frame_skip: 25
+    action_repeat: 1        # 12/3 실험: 결정 1번을 몇 Tick(50 ms) 반복할지. 3 = 150 ms마다 결정
     ik_iterations: 45
     ik_damping: 0.015
     max_joint_delta_rad: 0.22

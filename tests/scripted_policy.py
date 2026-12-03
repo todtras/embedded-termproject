@@ -35,8 +35,9 @@ class ScriptedPolicy:
 
     def _action(self, gf_goal, roll_goal, close: bool) -> np.ndarray:
         env = self.env
-        delta = (np.asarray(gf_goal) - env._eef_target) / SCALE
-        roll = (roll_goal - env._roll_target) / env._roll_scale
+        rep = getattr(env, "_action_repeat", 1)   # 행동이 rep Tick 반복되면 한 번에 목표까지 가도록 1/rep
+        delta = (np.asarray(gf_goal) - env._eef_target) / SCALE / rep
+        roll = (roll_goal - env._roll_target) / env._roll_scale / rep
         return np.clip(np.concatenate([delta, [roll], [1.0 if close else -1.0]]), -1, 1).astype(np.float32)
 
     def __call__(self) -> np.ndarray:

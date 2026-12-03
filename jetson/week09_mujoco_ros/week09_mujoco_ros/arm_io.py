@@ -19,8 +19,6 @@ from .hardware_interface import FeetechBus, JointConfig, load_joint_config
 JOINT_STATE_TOPIC = "/real/joint_states"
 JOINT_TARGET_TOPIC = "/joint_targets"
 TORQUE_SERVICE = "/robot/set_torque"
-WRITE_SPEED = 3000
-WRITE_ACCELERATION = 30
 
 
 class ArmIoNode(Node):
@@ -54,7 +52,7 @@ class ArmIoNode(Node):
             JointState,
             JOINT_TARGET_TOPIC,
             self._on_target,
-            10,
+            1,      # 최신 목표만 쓴다: 큐가 쌓이면 지난 목표를 처리하느라 늦어짐 (12/3 A)
         )
         self._torque_service = self.create_service(
             SetBool,
@@ -117,8 +115,8 @@ class ArmIoNode(Node):
             # 방지하고 현재 자세에서 그대로 힘이 들어가게 하기 위한 처리다.
             try:
                 self._measured = self._bus.enable_torque_at_current_pose(
-                    WRITE_SPEED,
-                    WRITE_ACCELERATION,
+                    self._config.write_speed,
+                    self._config.write_acceleration,
                 )
             except Exception as exc:
                 response.success = False
@@ -228,8 +226,8 @@ class ArmIoNode(Node):
         try:
             self._bus.write_positions(
                 next_command,
-                WRITE_SPEED,
-                WRITE_ACCELERATION,
+                self._config.write_speed,
+                self._config.write_acceleration,
             )
         except Exception as exc:
             self.get_logger().error(f"관절 목표 쓰기 실패: {exc}")

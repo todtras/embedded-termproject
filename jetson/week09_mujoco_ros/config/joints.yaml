@@ -54,6 +54,11 @@ publish_hz: 20.0
 control_hz: 30.0
 # 목표 도달 후에도 마지막 목표를 서보에 다시 보내는 주기입니다.
 heartbeat_hz: 10.0
+# 서보 자체 속도(step/s, 3000 ≈ 4.6 rad/s)·가속도(단위 100 step/s², 0 = 제한 없음).
+# 12/3 A: 30(≈4.6 rad/s²)이면 2 rad/s까지 0.4초 걸려 지연처럼 보인다. 100(≈15 rad/s²)으로 올림.
+# 떨림이 보이면 50으로 낮출 것.
+write_speed: 3000
+write_acceleration: 100
 
 feetech:
   model: STS3215

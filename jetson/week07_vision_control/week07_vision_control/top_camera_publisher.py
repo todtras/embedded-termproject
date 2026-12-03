@@ -7,7 +7,10 @@ from ament_index_python.packages import get_package_share_directory
 from cv_bridge import CvBridge
 import rclpy
 from rclpy.node import Node
-from rclpy.qos import qos_profile_sensor_data
+from rclpy.qos import QoSProfile, qos_profile_sensor_data
+
+LATEST_ONLY = QoSProfile(depth=1, reliability=qos_profile_sensor_data.reliability,
+                         history=qos_profile_sensor_data.history, durability=qos_profile_sensor_data.durability)
 from sensor_msgs.msg import Image
 
 from .vision_common import load_config, open_source, sample_frame
@@ -21,7 +24,7 @@ class TopCameraPublisher(Node):
         self._config = load_config(self.get_parameter("config_path").value, share)
         self._camera = open_source(self._config)
         self._bridge = CvBridge()
-        self._publisher = self.create_publisher(Image, "/top_cam", qos_profile_sensor_data)
+        self._publisher = self.create_publisher(Image, "/top_cam", LATEST_ONLY)
         self.create_timer(1.0 / self._config.data["camera"]["publish_hz"], self._capture)
         width, height = self._config.size
         self.get_logger().info(f"Publishing Topcam on /top_cam ({width}x{height}, bgr8)")

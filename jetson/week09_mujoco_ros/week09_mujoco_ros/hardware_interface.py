@@ -25,6 +25,8 @@ class JointConfig:
     ticks_per_rev: int
     center_tick: int
     servo_type: str
+    write_speed: int
+    write_acceleration: int
 
 
 def load_joint_config(path: str) -> JointConfig:
@@ -68,6 +70,8 @@ def load_joint_config(path: str) -> JointConfig:
         ticks_per_rev=int(feetech.get("ticks_per_rev", 4096)),
         center_tick=int(feetech.get("center_tick", 2048)),
         servo_type=servo_type,
+        write_speed=int(raw.get("write_speed", 3000)),
+        write_acceleration=int(raw.get("write_acceleration", 30)),
     )
 
 
@@ -102,6 +106,8 @@ class FeetechBus:
                 pass
             self._controller = None
             raise
+        # 토크를 켤 때 모드·토크를 확인했으면 이후 쓰기는 sync write 한 번으로 끝낸다 (fast path).
+        self._fast_write = False
 
     def close(self) -> None:
         """Close the SDK connection."""
@@ -160,6 +166,22 @@ class FeetechBus:
             self.config.servo_id[name]: self.rad_to_tick(name, radians)
             for name, radians in zip(self.config.joint_names, positions)
         }
+        if self._fast_write:
+            # SDK write_position()은 매번 서보마다 모드·토크를 읽어(6개 × 2번 왕복) 쓰기 한 번에
+            # 수십 ms가 걸린다. 토크를 켤 때 이미 확인했으므로 sync write 패킷 하나만 보낸다 (12/3 A).
+            packet = self._controller.packet_handler
+            group = packet.groupSyncWrite
+            group.clearParam()
+            try:
+                for servo_id, target in command.items():
+                    if not packet.SyncWritePosEx(servo_id, max(0, min(4095, target)), speed, acceleration):
+                        raise RuntimeError(f"servo {servo_id}: sync write 파라미터 추가 실패")
+                comm = group.txPacket()
+            finally:
+                group.clearParam()
+            if comm != 0:
+                raise RuntimeError(f"sync write 실패: {packet.getTxRxResult(comm)}")
+            return
         result = self._controller.write_position(
             command,
             speed=speed,
@@ -213,8 +235,10 @@ class FeetechBus:
             except Exception:
                 pass
             raise
+        self._fast_write = True
         return positions
 
     def disable_torque(self) -> None:
         """Release every servo torque."""
+        self._fast_write = False
         self._controller.disable_all_servos()

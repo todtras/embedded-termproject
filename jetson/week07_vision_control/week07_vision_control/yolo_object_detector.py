@@ -9,7 +9,11 @@ from cv_bridge import CvBridge
 from geometry_msgs.msg import PointStamped
 import rclpy
 from rclpy.node import Node
-from rclpy.qos import qos_profile_sensor_data
+from rclpy.qos import QoSProfile, qos_profile_sensor_data
+
+# 최신 프레임만 (sensor_data 기본 depth 5: 추론이 느리면 옛 프레임이 쌓여 늦어짐, 12/3 A)
+LATEST_ONLY = QoSProfile(depth=1, reliability=qos_profile_sensor_data.reliability,
+                         history=qos_profile_sensor_data.history, durability=qos_profile_sensor_data.durability)
 from sensor_msgs.msg import Image
 from std_msgs.msg import Bool, Float32, Float32MultiArray
 
@@ -42,7 +46,7 @@ class YoloObjectDetector(Node):
             Image,
             "/top_cam",
             self._on_image,
-            qos_profile_sensor_data,
+            LATEST_ONLY,
         )
         self._last_log = 0.0
         self._last_error = float("-inf")
@@ -67,9 +71,10 @@ class YoloObjectDetector(Node):
             frame = sample_frame(self._bridge.imgmsg_to_cv2(image, desired_encoding="bgr8"), self._config)
             detections = predict(self._model, frame, self._config)
             self._publish_detections(image, detections)
-            debug = self._bridge.cv2_to_imgmsg(draw_detections(frame, detections, self._config), encoding="bgr8")
-            debug.header = image.header
-            self._debug_publisher.publish(debug)
+            if self._debug_publisher.get_subscription_count() > 0:   # 보는 사람 있을 때만 그림 (추론 주기 절약)
+                debug = self._bridge.cv2_to_imgmsg(draw_detections(frame, detections, self._config), encoding="bgr8")
+                debug.header = image.header
+                self._debug_publisher.publish(debug)
             if time.monotonic() - self._last_log >= 2:
                 self.get_logger().info("Detected: " + (", ".join(detections) or "none"))
                 self._last_log = time.monotonic()

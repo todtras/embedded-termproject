@@ -10,6 +10,8 @@ tools/real_policy.py의 PolicyController(실물에서 쓰는 그 코드)를 그�
   카메라           보정 편향 3~4 mm(에피소드마다 방향 랜덤) + 매 프레임 1 mm 노이즈 + yaw 2°
                    + 100 ms 늦은 pose + 5% 미검출                  --bias-mm 3 4 --cam-lat 2 ...
   큐브 마찰·질량   config의 domain_rand 범위로 랜덤               --no-phys-dr 로 끔
+  드라이버(arm_io) 받은 목표를 30 Hz로, 관절 속도 상한(rad/s)까지만 따라감   --drv-vel 0.35 ... (6개)
+  서보 가속도      서보 내부 속도 프로파일 (STS 가속도 레지스터 30 ≈ 4.6 rad/s²)   --servo-acc 4.6
 
 사용
   python tools/real_sim.py --policy <zip 경로> --config <학습 폴더 config.yaml>
@@ -40,8 +42,14 @@ from scripted_controller import ScriptedController  # noqa: E402
 DEFAULT_SEEDS = list(range(10)) + list(range(100, 120))
 REAL = dict(delay=3, js_period=0.048, sag=0.009, grip_offset=0.256, bias_mm=(3.0, 4.0),
             cam_noise_mm=1.0, yaw_noise_deg=2.0, cam_lat=2, dropout=0.05, phys_dr=True)
+# 12/3 arm_io 동작. OLD = 12/2 측정 때 설정, NEW = 12/3 수정 후 (joints.yaml)
+DRV_OLD = dict(drv_vel=(0.35, 0.35, 0.35, 0.45, 0.55, 0.60), drv_hz=30.0, servo_acc=4.6)
+DRV_NEW = dict(drv_vel=(2.0, 2.0, 2.0, 2.5, 3.0, 3.0), drv_hz=30.0, servo_acc=15.3)
+DRV_OFF = dict(drv_vel=None, drv_hz=30.0, servo_acc=None)
+SERVO_SPEED = 3000 * 2 * np.pi / 4096       # write_speed 3000 step/s ≈ 4.6 rad/s
+REAL.update(DRV_OFF)
 IDEAL = dict(delay=0, js_period=0.0, sag=0.0, grip_offset=0.0, bias_mm=(0.0, 0.0),
-             cam_noise_mm=0.0, yaw_noise_deg=0.0, cam_lat=0, dropout=0.0, phys_dr=False)
+             cam_noise_mm=0.0, yaw_noise_deg=0.0, cam_lat=0, dropout=0.0, phys_dr=False, **DRV_OFF)
 
 
 # ====================================================================== 실물 흉내 시뮬
@@ -84,6 +92,14 @@ def run_episode(ctl: PolicyController, robot: PickPlaceEnv, seed: int, p: dict) 
     delay = int(p["delay"])
     queue = [robot.data.ctrl[robot._act].copy()] * (delay + 1)
     cams = [camera()] * (int(p["cam_lat"]) + 1)
+    driver = p.get("drv_vel") is not None
+    if driver:
+        vel = np.asarray(p["drv_vel"], dtype=np.float64)
+        drv_dt = 1.0 / float(p["drv_hz"])
+        next_drv = rng.uniform(0, drv_dt)
+        drv = servo = queue[0].copy()
+        sv = np.zeros(6)
+        acc = None if p.get("servo_acc") is None else float(p["servo_acc"])
     stage, success, steps = 0, False, 0
     for steps in range(1, robot._max_steps + 1):
         if p["js_period"] <= 0:
@@ -94,8 +110,22 @@ def run_episode(ctl: PolicyController, robot: PickPlaceEnv, seed: int, p: dict) 
         cmd = out["command"].copy()
         cmd[GRIPPER] = np.clip(cmd[GRIPPER] - off, g_lo, g_hi)   # 실물 명령 → 시뮬 각
         queue = (queue + [cmd])[-(delay + 1):]
-        robot.data.ctrl[robot._act] = queue[0] + sag
+        if not driver:
+            robot.data.ctrl[robot._act] = queue[0] + sag
         for _ in range(robot._frame_skip):
+            if driver:
+                if t >= next_drv:                          # arm_io 제어 주기: 속도 상한만큼 목표에 접근
+                    next_drv += drv_dt
+                    drv = drv + np.clip(queue[0] - drv, -vel * drv_dt, vel * drv_dt)
+                if acc is None:
+                    servo = drv
+                else:                                      # 서보 내부: 가속도·속도 제한 프로파일
+                    err = drv - servo
+                    v_stop = np.sqrt(2 * acc * np.abs(err)) * np.sign(err)   # 멈출 수 있는 최대 속도
+                    v_des = np.clip(v_stop, -SERVO_SPEED, SERVO_SPEED)
+                    sv = sv + np.clip(v_des - sv, -acc * dt, acc * dt)
+                    servo = servo + sv * dt
+                robot.data.ctrl[robot._act] = servo + sag
             mujoco.mj_step(robot.model, robot.data)
             t += dt
             if p["js_period"] > 0 and t >= next_js:       # 48 ms마다 관절 상태 갱신 (±3 ms)
@@ -152,6 +182,9 @@ def main() -> None:
     ap.add_argument("--cam-noise-mm", type=float)
     ap.add_argument("--cam-lat", type=int)
     ap.add_argument("--dropout", type=float)
+    ap.add_argument("--driver", choices=["off", "old", "new"], help="arm_io 동작: old = 12/2 설정, new = 12/3 수정 후")
+    ap.add_argument("--drv-vel", type=float, nargs=6, help="관절 속도 상한 (rad/s) 6개")
+    ap.add_argument("--servo-acc", type=float, help="서보 가속도 (rad/s², 0 = 제한 없음)")
     ap.add_argument("--close-steps", type=int, default=16, help="규칙 기반: 그리퍼 닫고/열고 기다리는 Step")
     ap.add_argument("--i-gain", type=float, default=0.1, help="규칙 기반: 정상상태 오차 보정 이득 (0 = 끔)")
     ap.add_argument("--json", help="결과 저장 경로")
@@ -166,6 +199,12 @@ def main() -> None:
             p[k] = getattr(a, k)
     if a.bias_mm is not None:
         p["bias_mm"] = tuple(a.bias_mm)
+    if a.driver:
+        p.update({"off": DRV_OFF, "old": DRV_OLD, "new": DRV_NEW}[a.driver])
+    if a.drv_vel is not None:
+        p["drv_vel"] = tuple(a.drv_vel)
+    if a.servo_acc is not None:
+        p["servo_acc"] = a.servo_acc or None
 
     if a.scripted:
         ctl = ScriptedController(a.config, close_steps=a.close_steps, i_gain=a.i_gain)

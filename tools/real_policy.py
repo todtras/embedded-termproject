@@ -101,7 +101,9 @@ class PolicyController:
         visible = not self.tracker.grasped          # 잡는 동안은 카메라를 안 믿음 (시뮬과 같음)
         q = np.array(q, dtype=np.float64)
         q[GRIPPER] -= self.grip_offset              # 실물 그리퍼 0점 → 시뮬 기준
-        return Signals(q=q, tip_xyz=self.tip_xyz(q),
+        cmd = np.array([*((self.eef_target - self.eef_xyz(q)) * 10.0), self.roll_target - float(q[WRIST_ROLL]),
+                        1.0 if self.grip_close_cmd else -1.0])        # env.command_offset과 같은 식
+        return Signals(q=q, tip_xyz=self.tip_xyz(q), cmd_offset=cmd,
                        cube_xy=None if (cube_xy is None or not visible) else np.asarray(cube_xy, dtype=np.float64),
                        cube_yaw=None if (cube_yaw is None or not visible) else float(cube_yaw),
                        grip_close_cmd=self.grip_close_cmd)

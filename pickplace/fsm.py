@@ -47,6 +47,9 @@ class Signals:
     cube_xy: Optional[np.ndarray]    # (2,) 카메라 큐브 중심, None = 미검출
     cube_yaw: Optional[float]        # 큐브 yaw (90° 주기 의미만 있음)
     grip_close_cmd: bool             # 직전 Action의 a4 > 0
+    # (5,) 명령 목표 − 측정: [(EEF 목표 − EEF)×10 (3), roll 목표 − roll, 그리퍼 명령 ±1].
+    # 지연(12/2 실측 150 ms) 때문에 아직 적용 안 된 명령을 정책이 알 수 있게 하는 실험용 (observation.include_command)
+    cmd_offset: Optional[np.ndarray] = None
 
 
 def grip_open_ratio(gripper_rad: float, open_rad: float, closed_rad: float) -> float:

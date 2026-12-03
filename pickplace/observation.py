@@ -19,8 +19,19 @@ OBSERVATION_LAYOUT = {
 }
 
 
-def observation_space() -> spaces.Box:
-    return spaces.Box(low=-10.0, high=10.0, shape=(OBSERVATION_SIZE,), dtype=np.float32)
+COMMAND_SIZE = 5     # observation.include_command가 켜지면 뒤에 붙는 Signals.cmd_offset
+
+
+def include_command(cfg: dict | None) -> bool:
+    return bool(((cfg or {}).get("observation") or {}).get("include_command", False))
+
+
+def observation_size(cfg: dict | None = None) -> int:
+    return OBSERVATION_SIZE + (COMMAND_SIZE if include_command(cfg) else 0)
+
+
+def observation_space(cfg: dict | None = None) -> spaces.Box:
+    return spaces.Box(low=-10.0, high=10.0, shape=(observation_size(cfg),), dtype=np.float32)
 
 
 def build_observation(sig: Signals, tracker: StageTracker, cfg: dict) -> np.ndarray:
@@ -40,6 +51,10 @@ def build_observation(sig: Signals, tracker: StageTracker, cfg: dict) -> np.ndar
     ))
     if vector.shape != (OBSERVATION_SIZE,):
         raise RuntimeError(f"unexpected observation shape: {vector.shape}")
+    if include_command(cfg):
+        if sig.cmd_offset is None:
+            raise RuntimeError("observation.include_command인데 Signals.cmd_offset이 없음")
+        vector = np.concatenate((vector, np.asarray(sig.cmd_offset, dtype=np.float64)))
     if not np.all(np.isfinite(vector)):
         raise RuntimeError("observation contains NaN or infinity")
     return vector.astype(np.float32)

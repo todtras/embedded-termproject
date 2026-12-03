@@ -166,7 +166,7 @@ class PickPlaceEnv(gym.Env):
         self._initial_qpos = np.asarray(task["robot"]["initial_qpos"], dtype=np.float64)
 
         self._tracker = StageTracker(self.cfg)
-        self.observation_space = observation_space()
+        self.observation_space = observation_space(self.cfg)
         self.action_space = spaces.Box(low=-1.0, high=1.0, shape=(5,), dtype=np.float32)
         self.metadata = dict(self.metadata)
         self.metadata["render_fps"] = max(1, round(1.0 / (m.opt.timestep * self._frame_skip)))
@@ -278,7 +278,13 @@ class PickPlaceEnv(gym.Env):
             cube_xy=self._camera_xy(cube) if visible else None,
             cube_yaw=self.cube_yaw() if visible else None,
             grip_close_cmd=self._grip_close_cmd,
+            cmd_offset=self.command_offset(q),
         )
+
+    def command_offset(self, q: np.ndarray) -> np.ndarray:
+        """명령 목표 − 측정 (Signals.cmd_offset). EEF 위치는 현재 data 기준 (q와 같은 시점)."""
+        return np.array([*((self._eef_target - self.eef_position()) * 10.0),
+                         self._roll_target - float(q[WRIST_ROLL]), 1.0 if self._grip_close_cmd else -1.0])
 
     def _camera_xy(self, cube: np.ndarray) -> np.ndarray:
         """카메라 큐브 위치: 에피소드마다 고정 편향(보정 오차) + 매 Step 노이즈."""

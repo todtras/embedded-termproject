@@ -298,8 +298,18 @@ def main() -> None:
             how = f"buffer 복원 ({model.replay_buffer.size()}개)"
         else:
             # buffer 없음: 빈 버퍼로 바로 학습하면 정책이 무너짐(12/3 실험: 2천 Step 만에 8/30 → 0/30) → 먼저 모으기
-            model.learning_starts = done + args.warmup
-            how = f"buffer 없음 → 시연 다시 넣고 {args.warmup} Step 모은 뒤 학습"
+            # learning_starts를 늘리면 SB3가 그동안 **무작위 행동**으로 모음 → 정책이 무너짐(12/3 확인).
+            # 그래서 행동은 정책으로 모으고, 경사 업데이트만 warmup 동안 건너뛴다.
+            model.learning_starts = 0
+            until = done + args.warmup
+
+            def gated_train(gradient_steps, batch_size=256):
+                if model.num_timesteps < until:
+                    return None
+                del model.__dict__["train"]          # 원래 train으로 복귀 (체크포인트 저장에 섞이지 않게)
+                return model.train(gradient_steps=gradient_steps, batch_size=batch_size)
+            model.train = gated_train
+            how = f"buffer 없음 → 시연 다시 넣고 정책으로 {args.warmup} Step 모은 뒤 학습"
             if args.demos:
                 print(f"demos: {add_demos(model, base_env, args.demos, args.demo_noise)}", flush=True)
         print(f"resume {args.resume}: {done} Step부터, {how}", flush=True)

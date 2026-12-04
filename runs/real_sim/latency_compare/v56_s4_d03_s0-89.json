@@ -1,0 +1,255 @@
+{
+ "target": "T:/runs/20261204_A_v56_ft54s4_drvwide_delay03_4500k/policy_final.zip",
+ "config": "T:/runs/20261204_A_v56_ft54s4_drvwide_delay03_4500k/config.yaml",
+ "results": [
+  {
+   "label": "지금까지의 시뮬 가정 (지연 3, 드라이버 없음)",
+   "params": {
+    "delay": 3,
+    "js_period": 0.048,
+    "sag": 0.009,
+    "grip_offset": 0.256,
+    "bias_mm": [
+     3.0,
+     4.0
+    ],
+    "cam_noise_mm": 1.0,
+    "yaw_noise_deg": 2.0,
+    "cam_lat": 2,
+    "dropout": 0.05,
+    "phys_dr": true,
+    "drv_vel": null,
+    "drv_hz": 30.0,
+    "servo_acc": null
+   },
+   "success": 44,
+   "n": 90,
+   "stages": {
+    "LIFT": 4,
+    "HOLD": 21,
+    "PLACE": 54,
+    "GRASP": 7,
+    "APPROACH": 4
+   }
+  },
+  {
+   "label": "12/2 실물 재현 (지연 2 + old 드라이버)",
+   "params": {
+    "delay": 2,
+    "js_period": 0.048,
+    "sag": 0.009,
+    "grip_offset": 0.256,
+    "bias_mm": [
+     3.0,
+     4.0
+    ],
+    "cam_noise_mm": 1.0,
+    "yaw_noise_deg": 2.0,
+    "cam_lat": 2,
+    "dropout": 0.05,
+    "phys_dr": true,
+    "drv_vel": [
+     0.35,
+     0.35,
+     0.35,
+     0.45,
+     0.55,
+     0.6
+    ],
+    "drv_hz": 30.0,
+    "servo_acc": 4.6
+   },
+   "success": 68,
+   "n": 90,
+   "stages": {
+    "HOLD": 45,
+    "PLACE": 33,
+    "TRANSPORT": 4,
+    "LIFT": 5,
+    "GRASP": 3
+   }
+  },
+  {
+   "label": "속도 상한만 올림 (지연 2, 가속도 old)",
+   "params": {
+    "delay": 2,
+    "js_period": 0.048,
+    "sag": 0.009,
+    "grip_offset": 0.256,
+    "bias_mm": [
+     3.0,
+     4.0
+    ],
+    "cam_noise_mm": 1.0,
+    "yaw_noise_deg": 2.0,
+    "cam_lat": 2,
+    "dropout": 0.05,
+    "phys_dr": true,
+    "drv_vel": [
+     2.0,
+     2.0,
+     2.0,
+     2.5,
+     3.0,
+     3.0
+    ],
+    "drv_hz": 30.0,
+    "servo_acc": 4.6
+   },
+   "success": 72,
+   "n": 90,
+   "stages": {
+    "HOLD": 42,
+    "PLACE": 37,
+    "LIFT": 3,
+    "GRASP": 5,
+    "TRANSPORT": 2,
+    "APPROACH": 1
+   }
+  },
+  {
+   "label": "12/3 수정 전부 (지연 2 + new 드라이버)",
+   "params": {
+    "delay": 2,
+    "js_period": 0.048,
+    "sag": 0.009,
+    "grip_offset": 0.256,
+    "bias_mm": [
+     3.0,
+     4.0
+    ],
+    "cam_noise_mm": 1.0,
+    "yaw_noise_deg": 2.0,
+    "cam_lat": 2,
+    "dropout": 0.05,
+    "phys_dr": true,
+    "drv_vel": [
+     2.0,
+     2.0,
+     2.0,
+     2.5,
+     3.0,
+     3.0
+    ],
+    "drv_hz": 30.0,
+    "servo_acc": 15.3
+   },
+   "success": 67,
+   "n": 90,
+   "stages": {
+    "LIFT": 1,
+    "HOLD": 38,
+    "PLACE": 46,
+    "TRANSPORT": 2,
+    "APPROACH": 2,
+    "GRASP": 1
+   }
+  },
+  {
+   "label": "수정 + 전송 지연 1 Step",
+   "params": {
+    "delay": 1,
+    "js_period": 0.048,
+    "sag": 0.009,
+    "grip_offset": 0.256,
+    "bias_mm": [
+     3.0,
+     4.0
+    ],
+    "cam_noise_mm": 1.0,
+    "yaw_noise_deg": 2.0,
+    "cam_lat": 2,
+    "dropout": 0.05,
+    "phys_dr": true,
+    "drv_vel": [
+     2.0,
+     2.0,
+     2.0,
+     2.5,
+     3.0,
+     3.0
+    ],
+    "drv_hz": 30.0,
+    "servo_acc": 15.3
+   },
+   "success": 68,
+   "n": 90,
+   "stages": {
+    "HOLD": 41,
+    "PLACE": 45,
+    "GRASP": 2,
+    "APPROACH": 1,
+    "LIFT": 1
+   }
+  },
+  {
+   "label": "수정 + 전송 지연 0",
+   "params": {
+    "delay": 0,
+    "js_period": 0.048,
+    "sag": 0.009,
+    "grip_offset": 0.256,
+    "bias_mm": [
+     3.0,
+     4.0
+    ],
+    "cam_noise_mm": 1.0,
+    "yaw_noise_deg": 2.0,
+    "cam_lat": 2,
+    "dropout": 0.05,
+    "phys_dr": true,
+    "drv_vel": [
+     2.0,
+     2.0,
+     2.0,
+     2.5,
+     3.0,
+     3.0
+    ],
+    "drv_hz": 30.0,
+    "servo_acc": 15.3
+   },
+   "success": 63,
+   "n": 90,
+   "stages": {
+    "HOLD": 36,
+    "PLACE": 45,
+    "GRASP": 4,
+    "LIFT": 2,
+    "APPROACH": 2,
+    "TRANSPORT": 1
+   }
+  },
+  {
+   "label": "드라이버 없음 + 지연 0 (상한)",
+   "params": {
+    "delay": 0,
+    "js_period": 0.048,
+    "sag": 0.009,
+    "grip_offset": 0.256,
+    "bias_mm": [
+     3.0,
+     4.0
+    ],
+    "cam_noise_mm": 1.0,
+    "yaw_noise_deg": 2.0,
+    "cam_lat": 2,
+    "dropout": 0.05,
+    "phys_dr": true,
+    "drv_vel": null,
+    "drv_hz": 30.0,
+    "servo_acc": null
+   },
+   "success": 33,
+   "n": 90,
+   "stages": {
+    "HOLD": 25,
+    "GRASP": 7,
+    "PLACE": 41,
+    "TRANSPORT": 9,
+    "LIFT": 6,
+    "APPROACH": 2
+   }
+  }
+ ]
+}

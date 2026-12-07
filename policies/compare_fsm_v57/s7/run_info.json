@@ -1,0 +1,22 @@
+{
+  "commit": "b7139db",
+  "seed": 7,
+  "steps": 2000000,
+  "overrides": [
+    "domain_rand.enabled=true",
+    "domain_rand.cube_pos_noise_m=0.004",
+    "domain_rand.action_delay_steps=[0, 3]",
+    "observation.include_command=true",
+    "domain_rand.driver={prob: 0.9, vel: [2.0, 2.0, 2.0, 2.5, 3.0, 3.0], vel_scale: [0.4, 1.5], acc: [4, 25], hz: 30}"
+  ],
+  "demos": 300,
+  "demo_noise": 0.3,
+  "pretrain": 5000,
+  "demo_ratio": 0.25,
+  "curriculum": 0.7,
+  "demo_result": {
+    "episodes": 300,
+    "kept": 204,
+    "transitions": 26277
+  }
+}

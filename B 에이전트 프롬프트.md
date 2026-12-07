@@ -12,6 +12,9 @@
 2. A가 준 FSM Reward 정책(v57 seed 5·7의 1M 체크포인트)과 같은 조건으로 비교해 표 1개 + 학습 곡선 1장을 만든다.
 3. 1번 후보 정책 `policies/20261209/v56_s6`으로 Seed 0~9 결과표와 10회 평가 영상을 만든다.
 
+## 가장 먼저
+작업 파일은 `a/env` 브랜치에 있다. 아래 파일을 읽기 전에 `git fetch origin && git switch -c b/compare origin/a/env`부터 실행한다 (이미 `b/compare`가 있으면 `git switch b/compare`). 명령은 bash 문법이므로 Windows라면 Git Bash나 WSL에서 실행하고, PowerShell만 쓸 수 있으면 같은 동작으로 바꿔서 실행한다.
+
 ## 먼저 읽을 것 (읽기만, 수정 금지)
 - `B 가이드 - 비교실험·시뮬 결과.md`: 이 작업의 정확한 명령어와 순서. **이 문서의 명령을 그대로 따른다.**
 - `텀프로젝트_팀가이드.md`의 4.1절(기본 방법)·4.4절(비교실험 조건)

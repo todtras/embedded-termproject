@@ -58,7 +58,6 @@ class World:
     def __init__(self, robot: PickPlaceEnv, seed: int, delay_s=0.150, js_period=0.048, sag=0.009,
                  grip_offset=0.256, bias_mm=(3.0, 4.0), cam_noise_mm=1.0, cam_lat=0.100, cam_period=1 / 30,
                  dropout=0.05):
-        from tests.check_reward_fsm import StandInJudge
         import mujoco
         self.mj = mujoco
         self.r = robot
@@ -72,8 +71,7 @@ class World:
         robot.data.qvel[:] = 0.0
         robot.data.ctrl[robot._act] = q0
         mujoco.mj_forward(robot.model, robot.data)
-        self.judge = StandInJudge(robot.cfg)
-        self.judge.env = robot
+        self.judge = robot._judge
         self.judge.reset()
         self.success_t = None
         self.delay_s, self.js_period, self.off = delay_s, js_period, grip_offset

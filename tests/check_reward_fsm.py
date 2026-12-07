@@ -17,39 +17,11 @@ import numpy as np
 from pickplace.env import PickPlaceEnv
 from pickplace.fsm import Stage
 from pickplace.reward_fsm import compute_reward
-from tests.scripted_policy import ScriptedPolicy, in_goal
-
-
-class StandInJudge:
-    """B의 success.py가 오기 전까지 쓰는 3.3 조건의 간단한 대역 (테스트 전용)."""
-
-    def __init__(self, cfg):
-        self.cfg = cfg
-        self.h = float(cfg["task"]["object"]["half_size_m"])
-        self.hold_steps = int(cfg["advanced"]["hold_steps"])
-        self.env = None
-        self.reset()
-
-    def reset(self):
-        self.lifted_flag = False
-        self.hold_count = 0
-
-    def update(self, truth):
-        bottom = truth["cube_xyz"][2] - self.h - truth["surface_z"]
-        both = truth["left_jaw_contact"] and truth["right_jaw_contact"]
-        self.lifted_flag |= both and bottom >= 0.010
-        released = (not truth["any_gripper_contact"]) and truth["grip_open"] >= 0.9
-        resting = abs(bottom) < 0.002 and np.linalg.norm(truth["cube_lin_vel"]) < 0.01
-        ok = self.lifted_flag and released and resting and in_goal(self.env)
-        self.hold_count = self.hold_count + 1 if ok else 0
-        return self.hold_count >= self.hold_steps
+from tests.scripted_policy import ScriptedPolicy
 
 
 def make_env(config_path=None) -> PickPlaceEnv:
-    env = PickPlaceEnv(config_path=config_path, reward_function=compute_reward,
-                       success_judge_cls=StandInJudge)
-    env._judge.env = env
-    return env
+    return PickPlaceEnv(config_path=config_path, reward_function=compute_reward)
 
 
 def episode(env, policy_fn, seed):

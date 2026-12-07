@@ -47,11 +47,11 @@ class PolicyController:
     def __init__(self, policy_path: str, config_path: str | None = None,
                  grip_closed_cmd: float | None = None, grip_open_cmd: float | None = None,
                  grip_offset: float = 0.0) -> None:
-        from stable_baselines3 import SAC
+        from pickplace.policy import load_for_inference
         # 시뮬 모델은 FK·IK 계산용으로만 쓴다 (물리 Step 안 함)
         self.kin = PickPlaceEnv(config_path=config_path)
         self.cfg = self.kin.cfg
-        self.model = None if policy_path is None else SAC.load(policy_path, device="cpu")
+        self.model = None if policy_path is None else load_for_inference(policy_path)
         self.tracker = StageTracker(self.cfg)
         self.grip_open_cmd = self.kin._open_rad if grip_open_cmd is None else float(grip_open_cmd)
         self.grip_closed_cmd = self.kin._closed_rad if grip_closed_cmd is None else float(grip_closed_cmd)
@@ -186,15 +186,11 @@ def cmd_sim(args) -> None:
     """시뮬 로봇을 '실물'처럼 취급: 관절각·카메라 값만 읽고, 명령을 ctrl에 넣어 물리 Step.
     env.step 평가와 성공 수가 같으면 이 제어 경로가 학습 때와 같다는 뜻."""
     import mujoco
-    from tests.check_reward_fsm import StandInJudge
     ctl = PolicyController(args.policy, args.config)
     robot = PickPlaceEnv(config_path=args.config, domain_rand=args.dr)
     ok = 0
     for seed in args.seeds:
         robot.reset(seed=seed)
-        judge = StandInJudge(robot.cfg)
-        judge.env = robot
-        judge.reset()
         q = robot.data.qpos[robot._qpos_adr].copy()
         ctl.reset(q)
         queue = [robot.data.ctrl[robot._act].copy()] * (robot._action_delay + 1)   # DR 서보 지연 (env와 같음)
@@ -210,7 +206,7 @@ def cmd_sim(args) -> None:
             for _ in range(robot._frame_skip):
                 mujoco.mj_step(robot.model, robot.data)
             mujoco.mj_forward(robot.model, robot.data)
-            if judge.update(robot._truth()):         # env 평가와 같은 임시 판정기
+            if robot._judge.update(robot._truth()):
                 success = True
                 break
         ok += int(success)

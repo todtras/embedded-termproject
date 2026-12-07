@@ -55,12 +55,9 @@ IDEAL = dict(delay=0, js_period=0.0, sag=0.0, grip_offset=0.0, bias_mm=(0.0, 0.0
 # ====================================================================== 실물 흉내 시뮬
 def run_episode(ctl: PolicyController, robot: PickPlaceEnv, seed: int, p: dict) -> dict:
     import mujoco
-    from tests.check_reward_fsm import StandInJudge
     robot.reset(seed=seed)
     rng = np.random.default_rng(10_000 + seed)
-    judge = StandInJudge(robot.cfg)
-    judge.env = robot
-    judge.reset()
+    judge = robot._judge                     # B의 공식 판정기 (env.reset에서 초기화됨)
 
     off = float(p["grip_offset"])
     ctl.grip_offset = off

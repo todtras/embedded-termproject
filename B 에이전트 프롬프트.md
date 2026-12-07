@@ -7,7 +7,7 @@
 너는 임베디드 시스템 텀프로젝트 12조(Advanced Pick-and-place, SAC 강화학습, MuJoCo 시뮬) 팀원 B(김성욱)의 작업을 돕는다. 저장소 최상위 폴더에서 일한다.
 
 ## 내 역할과 목표
-나는 성공 판정기, 기본 방법 Reward, 학습·평가 스크립트, **비교실험**, **10회 평가 영상**을 맡았고, 보고서 4장(시뮬레이션 결과와 비교실험)을 쓴다. 이번 목표는:
+나는 성공 판정기, 기본 방법 Reward, 학습·평가 스크립트, **비교실험**, **10회 평가 영상**을 맡았고, 보고서 4장(시뮬 결과)과 5장(비교실험)을 쓴다. 이번 목표는:
 1. 기본(baseline) Reward로 SAC를 seed 5·7 각 1M Step 학습한다.
 2. A가 준 FSM Reward 정책(v57 seed 5·7의 1M 체크포인트)과 같은 조건으로 비교해 표 1개 + 학습 곡선 1장을 만든다.
 3. 1번 후보 정책 `policies/20261209/v56_s6`으로 Seed 0~9 결과표와 10회 평가 영상을 만든다.
@@ -33,7 +33,7 @@
 ## 작업 순서
 1. `git fetch origin && git switch -c b/compare origin/a/env`, 가상환경에서 `python -m pytest -q tests/test_fsm.py tests/test_success.py` 통과 확인.
 2. 가이드 1번 명령으로 seed 5·7 학습을 동시에 백그라운드 실행. 시작 직후 각 `runs/.../config.yaml`에 `reward: baseline`과 overrides가 들어갔는지 확인해 보고.
-3. 기다리는 동안 가이드 3번(v56_s6 Seed 0~9 평가)과 4번(영상)을 실행. 결과표를 보고서 4.1 형식(Seed, 시작 X·Y(m), 시작 yaw(°), 성공, 종료 원인, 소요 시간(s))으로 정리해 `results/sim_eval/v56_s6/report_table.md`에 저장.
+3. 기다리는 동안 가이드 3번(v56_s6 Seed 0~9 평가)과 4번(영상)을 실행. 결과표를 보고서 4장 형식(Seed, 시작 X·Y(m), 시작 yaw(°), 성공, 종료 원인, 소요 시간(s))으로 정리해 `results/sim_eval/v56_s6/report_table.md`에 저장.
 4. 학습이 끝나면 가이드 1번 끝의 복사 명령 → 2번 평가 4개 → `results/compare/compare_table.md` 표와 `results/compare/learning_curve.png` 그래프(matplotlib; 없으면 설치). 그래프: x=step, 왼쪽 칸 y=`success`, 오른쪽 칸 y=`reach_LIFT`, 방법별 색 2개, seed는 실선·점선.
 5. 결과 해석을 3~5줄로 써 줘: 성공률·단계 도달률·학습 속도 차이, 왜 그런 차이가 났는지(기본 Reward는 단일 거리합, FSM은 단계별 Reward·보너스). 과장하지 말고 숫자로.
 6. 변경 파일 목록과 커밋 메시지 초안을 보여 주고 내 확인을 기다린다.

@@ -23,6 +23,7 @@ C의 policy_node가 준비되면 그쪽을 쓰고, 안 되면 이 스크립트�
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import csv
 import sys
 import time
@@ -46,7 +47,8 @@ class PolicyController:
 
     def __init__(self, policy_path: str, config_path: str | None = None,
                  grip_closed_cmd: float | None = None, grip_open_cmd: float | None = None,
-                 grip_offset: float = 0.0, fk_corr_mm=(0.0, 0.0, 0.0)) -> None:
+                 grip_offset: float = 0.0, fk_corr_mm=(0.0, 0.0, 0.0), place_cmd_z: bool = False,
+                 joint_i_gain: float = 0.0, joint_i_max: float = 0.06) -> None:
         from pickplace.policy import load_for_inference
         # 시뮬 모델은 FK·IK 계산용으로만 쓴다 (물리 Step 안 함)
         self.kin = PickPlaceEnv(config_path=config_path)
@@ -61,6 +63,19 @@ class PolicyController:
         # FK가 x +9, y +7 mm 크고 z 6 mm 낮음 → --fk-corr-mm -9 -7 6). 관측·FSM은 보정된 손끝을 보고,
         # IK에는 보정을 뺀 목표를 넣어 실제 손끝이 목표에 가게 한다. 기본 0 = 예전과 같음.
         self.fk_corr = np.asarray(fk_corr_mm, dtype=np.float64) / 1000.0
+        # 12/9 실물: 놓은 뒤 팔을 뻗은 채(x 384) 올리면 서보가 24 mm 처져 (명령 46 / 실제 22 mm) PLACE → HOLD 조건
+        # (손끝 40 mm 이상)을 못 넘었다. True면 PLACE 단계에서만 손끝 높이를 max(실제, 직전 명령의 FK)로 판정한다.
+        # 관측(정책 입력)은 그대로 실제 값. 시뮬·학습에는 영향 없음.
+        self.place_cmd_z = bool(place_cmd_z)
+        self._last_cmd = None
+        # 12/9 실물: 큐브 가까이 낮게 뻗은 자세에서 서보가 명령보다 덜 가서(팔꿈치 0.03 rad, 손끝 6~10 mm) 정책이
+        # 작은 행동만 내며 APPROACH에 멈췄다. joint_i_gain > 0이면 관절 0~4(pan·lift·elbow·wrist_flex·roll)에
+        # 적분 보정: 직전 Step의 원래 명령 − 실제 관절각을 누적해 보내는 명령에 더한다 (±joint_i_max rad).
+        # 팔이 움직이는 중(원래 명령이 Step당 0.01 rad 넘게 바뀜)에는 지연 때문에 생기는 오차라 누적하지 않는다.
+        # 정책 관측·FSM은 그대로 실제 관절각을 본다. 0 = 끔 (예전과 같음).
+        self.joint_i_gain = float(joint_i_gain)
+        self.joint_i_max = float(joint_i_max)
+        self._jint = np.zeros(5)
         self.eef_target = np.zeros(3)
         self.roll_target = 0.0
         self.grip_close_cmd = False
@@ -104,6 +119,8 @@ class PolicyController:
         self.grip_close_cmd = False
         self.steps = 0
         self._held = None
+        self._last_cmd = None
+        self._jint = np.zeros(5)
 
     def signals(self, q: np.ndarray, cube_xy, cube_yaw) -> Signals:
         visible = not self.tracker.grasped          # 잡는 동안은 카메라를 안 믿음 (시뮬과 같음)
@@ -125,7 +142,12 @@ class PolicyController:
         """한 Step: FSM 갱신 → 관측 → 정책 → 명령. env.step에서 '물리 Step 뒤'와 '다음 행동'을 합친 것."""
         k = self.kin
         sig = self.signals(q, cube_xy, cube_yaw)
-        stage = int(self.tracker.update(sig))       # FSM은 매 Tick 갱신 (env._tick과 같음)
+        fsm_sig = sig
+        if self.place_cmd_z and self._last_cmd is not None and self.tracker.stage == Stage.PLACE:
+            tip = np.array(sig.tip_xyz, dtype=np.float64)
+            tip[2] = max(tip[2], float(self.tip_xyz(self._last_cmd)[2]))
+            fsm_sig = dataclasses.replace(sig, tip_xyz=tip)
+        stage = int(self.tracker.update(fsm_sig))   # FSM은 매 Tick 갱신 (env._tick과 같음)
         if self._held is None or self.steps % self.action_repeat == 0:
             obs = build_observation(sig, self.tracker, self.cfg)
             action = np.clip(np.asarray(self.act(obs, sig, q), dtype=np.float64), -1.0, 1.0)
@@ -150,9 +172,18 @@ class PolicyController:
         self.grip_close_cmd = bool(action[4] > 0.0)
         command = np.array([*q3, k._wrist_flex_for(q3[1], q3[2]), self.roll_target,
                             self.grip_closed_cmd if self.grip_close_cmd else self.grip_open_cmd])
+        desired = command.copy()
+        if self.joint_i_gain > 0.0:
+            if self._last_cmd is not None:
+                jerr = self._last_cmd[:5] - np.asarray(q[:5], dtype=np.float64)
+                settled = np.abs(desired[:5] - self._last_cmd[:5]) < 0.01
+                self._jint = np.clip(self._jint + np.where(settled, self.joint_i_gain * jerr, 0.0),
+                                     -self.joint_i_max, self.joint_i_max)
+            command[:5] = np.clip(desired[:5] + self._jint, k._jnt_range[:5, 0], k._jnt_range[:5, 1])
+        self._last_cmd = desired
         self.steps += 1
         return {"stage": stage, "stage_name": Stage(stage).name, "obs": obs, "action": action,
-                "command": command, "tip": sig.tip_xyz, "cube_est": self.tracker.cube_xyz_est.copy(),
+                "command": command, "desired": desired, "tip": sig.tip_xyz, "cube_est": self.tracker.cube_xyz_est.copy(),
                 "grasped": bool(self.tracker.grasped), "grip_open": float(self.tracker.grip_open),
                 "ik_error": float(err), "ik_rejected": bool(rejected)}
 
@@ -234,7 +265,8 @@ def cmd_run(args) -> None:
         sys.exit("rclpy가 없습니다. ROS 2 환경(source install/setup.bash)에서 실행하세요.")
 
     grip = dict(grip_closed_cmd=args.grip_closed_cmd, grip_open_cmd=args.grip_open_cmd, grip_offset=args.grip_offset,
-                fk_corr_mm=tuple(args.fk_corr_mm))
+                fk_corr_mm=tuple(args.fk_corr_mm), place_cmd_z=args.place_cmd_z,
+                joint_i_gain=args.joint_i_gain, joint_i_max=args.joint_i_max)
     if args.scripted:                       # 규칙 기반 대비책 (정책 없이)
         sys.path.insert(0, str(ROOT / "tools"))
         from scripted_controller import ScriptedController
@@ -376,6 +408,11 @@ def main() -> None:
                    help="실물 그리퍼 각 - 시뮬 그리퍼 각 (12/2 실측: 큐브 쥔 각 0.318 - 시뮬 0.062)")
     r.add_argument("--fk-corr-mm", type=float, nargs=3, default=(0.0, 0.0, 0.0), metavar=("DX", "DY", "DZ"),
                    help="실물 손끝 = 시뮬 FK + 이 값(mm). 12/9 실측 -9 -7 6 (빨간 점·한 칸 앞 점, 큐브 잡은 높이)")
+    r.add_argument("--place-cmd-z", action="store_true",
+                   help="PLACE→HOLD 높이 조건을 명령 손끝 높이로도 인정 (뻗은 자세 서보 처짐 대응, 12/9)")
+    r.add_argument("--joint-i-gain", type=float, default=0.0,
+                   help="관절 오차 적분 보정 게인 (Step당, 0 = 끔). 서보 처짐으로 APPROACH에 멈출 때 0.3 정도 (12/9)")
+    r.add_argument("--joint-i-max", type=float, default=0.06, help="관절 적분 보정 한계 (rad). 12/9 실측 정지 오차 최대 0.049")
     r.add_argument("--out", default=str(ROOT / "runs" / "real_logs"))
     args = p.parse_args()
     {"sim": cmd_sim, "run": cmd_run}[args.cmd](args)

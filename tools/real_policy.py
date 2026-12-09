@@ -46,7 +46,7 @@ class PolicyController:
 
     def __init__(self, policy_path: str, config_path: str | None = None,
                  grip_closed_cmd: float | None = None, grip_open_cmd: float | None = None,
-                 grip_offset: float = 0.0) -> None:
+                 grip_offset: float = 0.0, fk_corr_mm=(0.0, 0.0, 0.0)) -> None:
         from pickplace.policy import load_for_inference
         # 시뮬 모델은 FK·IK 계산용으로만 쓴다 (물리 Step 안 함)
         self.kin = PickPlaceEnv(config_path=config_path)
@@ -57,6 +57,10 @@ class PolicyController:
         self.grip_closed_cmd = self.kin._closed_rad if grip_closed_cmd is None else float(grip_closed_cmd)
         # 실물 그리퍼 각 - grip_offset = 시뮬 그리퍼 각 (FSM·관측용). 12/2 실측: 큐브 쥔 각 실물 0.318 / 시뮬 0.062
         self.grip_offset = float(grip_offset)
+        # 실물 손끝 = 시뮬 FK + fk_corr. 서보 0점이 시뮬과 달라 FK가 실제 손끝에서 치우친 만큼 (12/9 실측:
+        # FK가 x +9, y +7 mm 크고 z 6 mm 낮음 → --fk-corr-mm -9 -7 6). 관측·FSM은 보정된 손끝을 보고,
+        # IK에는 보정을 뺀 목표를 넣어 실제 손끝이 목표에 가게 한다. 기본 0 = 예전과 같음.
+        self.fk_corr = np.asarray(fk_corr_mm, dtype=np.float64) / 1000.0
         self.eef_target = np.zeros(3)
         self.roll_target = 0.0
         self.grip_close_cmd = False
@@ -74,11 +78,11 @@ class PolicyController:
 
     def tip_xyz(self, q: np.ndarray) -> np.ndarray:
         self._set_q(q)
-        return self.kin.grasp_point_position()
+        return self.kin.grasp_point_position() + self.fk_corr
 
     def eef_xyz(self, q: np.ndarray) -> np.ndarray:
         self._set_q(q)
-        return self.kin.eef_position()
+        return self.kin.eef_position() + self.fk_corr
 
     def home_q(self, q_now: np.ndarray) -> np.ndarray:
         """시뮬 reset과 같은 시작 자세: home_eef_xyz, roll 0, 그리퍼 열림."""
@@ -86,7 +90,7 @@ class PolicyController:
         self._set_q(q_now)
         q3 = q_now[:3].copy()
         for _ in range(4):
-            q3, err = k._solve_ik(k._home_eef, q3)
+            q3, err = k._solve_ik(k._home_eef - self.fk_corr, q3)
         if err > 1.0e-3:
             raise RuntimeError(f"home 자세 IK 실패 ({err * 1000:.1f} mm)")
         return np.array([*q3, k._wrist_flex_for(q3[1], q3[2]), 0.0, self.grip_open_cmd])
@@ -134,11 +138,11 @@ class PolicyController:
         target = np.clip(prev + action[:3] * k._action_scale, k._eef_low, k._eef_high)
         self._set_q(q)
         current = np.asarray(q[:3], dtype=np.float64)
-        q3, err = k._solve_ik(target, current)
+        q3, err = k._solve_ik(target - self.fk_corr, current)
         rejected = err > k._max_accepted_ik_error
         if rejected:
             target = prev
-            q3, _ = k._solve_ik(target, current)
+            q3, _ = k._solve_ik(target - self.fk_corr, current)
         self.eef_target = target
         q3 = np.clip(q3, current - k._max_joint_delta, current + k._max_joint_delta)
         lo, hi = k._jnt_range[WRIST_ROLL]
@@ -229,7 +233,8 @@ def cmd_run(args) -> None:
     except ImportError:
         sys.exit("rclpy가 없습니다. ROS 2 환경(source install/setup.bash)에서 실행하세요.")
 
-    grip = dict(grip_closed_cmd=args.grip_closed_cmd, grip_open_cmd=args.grip_open_cmd, grip_offset=args.grip_offset)
+    grip = dict(grip_closed_cmd=args.grip_closed_cmd, grip_open_cmd=args.grip_open_cmd, grip_offset=args.grip_offset,
+                fk_corr_mm=tuple(args.fk_corr_mm))
     if args.scripted:                       # 규칙 기반 대비책 (정책 없이)
         sys.path.insert(0, str(ROOT / "tools"))
         from scripted_controller import ScriptedController
@@ -369,6 +374,8 @@ def main() -> None:
     r.add_argument("--grip-closed-cmd", type=float, default=0.00, help="실물 그리퍼 닫힘 명령 (6주차 0.00)")
     r.add_argument("--grip-offset", type=float, default=0.256,
                    help="실물 그리퍼 각 - 시뮬 그리퍼 각 (12/2 실측: 큐브 쥔 각 0.318 - 시뮬 0.062)")
+    r.add_argument("--fk-corr-mm", type=float, nargs=3, default=(0.0, 0.0, 0.0), metavar=("DX", "DY", "DZ"),
+                   help="실물 손끝 = 시뮬 FK + 이 값(mm). 12/9 실측 -9 -7 6 (빨간 점·한 칸 앞 점, 큐브 잡은 높이)")
     r.add_argument("--out", default=str(ROOT / "runs" / "real_logs"))
     args = p.parse_args()
     {"sim": cmd_sim, "run": cmd_run}[args.cmd](args)

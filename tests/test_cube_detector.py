@@ -19,13 +19,13 @@ def base_to_px(x, y):
     return U0 - y / S, V0 - (x - 0.27) / S
 
 
-def scene(x, y, yaw_deg, size=0.025):
+def scene(x, y, yaw_deg, size=0.025, bgr=(0, 0, 220)):
     img = np.full((480, 640, 3), 200, np.uint8)
     half = size / 2
     c, s = math.cos(math.radians(yaw_deg)), math.sin(math.radians(yaw_deg))
     corners = [(x + c * dx - s * dy, y + s * dx + c * dy) for dx, dy in
                [(-half, -half), (half, -half), (half, half), (-half, half)]]
-    cv2.fillPoly(img, [np.round([base_to_px(*p) for p in corners]).astype(np.int32)], (0, 0, 220))
+    cv2.fillPoly(img, [np.round([base_to_px(*p) for p in corners]).astype(np.int32)], bgr)
     return img
 
 
@@ -45,4 +45,33 @@ assert abs(res0[0] - 0.30) < 0.001
 assert abs(res1[0] - (0.30 + 0.06 * (1 - 0.02 / 0.5))) < 0.001
 
 assert detect(np.full((480, 640, 3), 200, np.uint8), H, COLORS["red"])[0] is None
+# 주황·초록 큐브: 자기 색으로는 잡히고, 빨강으로는 안 잡힘
+def hsv_bgr(h, s, v):
+    return tuple(int(c) for c in cv2.cvtColor(np.uint8([[[h, s, v]]]), cv2.COLOR_HSV2BGR)[0, 0])
+
+
+# 12/9 실습실에서 잰 큐브 색 (중앙값)
+for name, bgr in [("orange", hsv_bgr(10, 212, 167)), ("green", hsv_bgr(59, 118, 65))]:
+    img = scene(0.33, -0.05, 20, bgr=bgr)
+    res, _ = detect(img, H, COLORS[name], feature_h=0.0)
+    assert res is not None and abs(res[0] - 0.33) < 0.001 and abs(res[1] + 0.05) < 0.001, (name, res)
+    other = "green" if name == "orange" else "orange"
+    assert detect(img, H, COLORS[other])[0] is None, name
+
+# 주황 범위는 빨간 기준점 색(H 177)을 안 잡음
+assert detect(scene(0.33, -0.05, 20, bgr=hsv_bgr(177, 183, 125)), H, COLORS["orange"])[0] is None
+
+# 손처럼 큰 덩어리·테이프 같은 띠는 큐브보다 커도 무시, 기준점 마스크 안의 점도 무시
+img = scene(0.33, -0.05, 20)
+cv2.rectangle(img, (40, 40), (200, 200), (0, 0, 220), -1)           # 큰 덩어리 (손)
+cv2.rectangle(img, (560, 20), (575, 300), (0, 0, 220), -1)          # 긴 띠
+dot_uv = base_to_px(0.27, 0.0)
+cv2.circle(img, (int(dot_uv[0]), int(dot_uv[1])), 25, (0, 0, 220), -1)  # 빨간 기준점 (큐브만큼 큼)
+res, _ = detect(img, H, COLORS["red"], feature_h=0.0, ignore_uv=dot_uv, ignore_r_px=27)
+assert res is not None and abs(res[0] - 0.33) < 0.001 and abs(res[1] + 0.05) < 0.001, res
+img = np.full((480, 640, 3), 200, np.uint8)
+cv2.circle(img, (int(dot_uv[0]), int(dot_uv[1])), 25, (0, 0, 220), -1)
+assert detect(img, H, COLORS["red"])[0] is not None                  # 마스크 없으면 점을 큐브로 봄
+assert detect(img, H, COLORS["red"], ignore_uv=dot_uv, ignore_r_px=27)[0] is None
+
 print("cube_detector OK")

@@ -16,7 +16,7 @@ Jetson에서는 `arm_io`, 카메라(`/top_cam`), 큐브 인식(`cube_detector.py
 **12/2와 달라진 점**
 - `arm_io` 속도 상한을 0.35에서 2~3 rad/s로, 서보 가속도를 30에서 100으로 올렸고, 관절 명령을 한 패킷(sync write)으로 보냅니다. 지연이 줄었을 것이라 PC에서 다시 잽니다. 팔이 빨라졌으니 **처음 움직일 때 주변을 비워 두세요**
 - 카메라와 큐브 인식의 구독 큐를 1로 줄였습니다 (옛 프레임이 밀려 생기던 지연 제거)
-- 그래서 `~/week9`, `~/week7`을 저장소 최신(a/env)으로 다시 빌드해야 합니다 (0절). 코드는 PC가 scp로 보내 주므로 Jetson에서 git·토큰이 필요 없습니다
+- 그래서 `~/week9`, `~/week7`을 저장소 최신(a/env)으로 다시 빌드해야 합니다 (0절). Jetson에서 git이 안 되면 PC가 scp로 보내 줍니다
 
 | 터미널 | 실행 | 비고 |
 |---|---|---|
@@ -43,8 +43,14 @@ export ROS_DOMAIN_ID=12 ROS_LOCALHOST_ONLY=0 RMW_IMPLEMENTATION=rmw_fastrtps_cpp
 
 1. 로봇팔 전원과 USB 확인: `ls -l /dev/ttyACM0` (권한 오류면 `sudo chmod 666 /dev/ttyACM0`)
 2. 비상 정지는 로봇 전원입니다. 맡을 사람을 정합니다
-3. 코드 받기: Jetson에서는 git을 쓰지 않습니다 (토큰 불필요). **PC가 저장소를 받아 scp로 보내 줍니다** (PC 가이드 0-1).
-   PC 쪽에서 Jetson 로그인 이름과 비밀번호를 물으면 알려 주고, 다 받았는지 확인합니다:
+3. 코드 받기. 먼저 git으로 시도합니다:
+   ```bash
+   cd ~
+   [ -d embedded-termproject ] || git clone -b a/env https://github.com/todtras/embedded-termproject.git
+   cd ~/embedded-termproject && git fetch && git checkout a/env && git pull
+   git log --oneline -1
+   ```
+   **로그인을 묻거나 실패하면** 토큰을 만들 필요 없이 PC에 부탁합니다. PC가 저장소를 받아 필요한 파일만 scp로 보내 줍니다 (PC 가이드 0-1). Jetson 로그인 이름과 비밀번호를 PC 쪽에 알려 주고, 다 받았는지 확인합니다:
    ```bash
    ls ~/embedded-termproject/jetson ~/embedded-termproject/tools ~/embedded-termproject/runs/real_logs
    # week07_vision_control  week09_mujoco_ros / cube_detector.py / calib_20261202.yaml 이 보이면 OK
@@ -141,7 +147,7 @@ SPACE 고정 → 빨간 점 클릭 + **R** → 교점 클릭 + **A** + `dc dr` (
 ros2 service call /robot/set_torque std_srvs/srv/SetBool "{data: false}"   # 팔 받치고
 ```
 터미널 4 → 3 → 1 순서로 Ctrl+C → 로봇 전원 OFF.
-`joints.yaml`을 바꿨거나 새로 보정했으면 PC가 scp로 가져가 커밋합니다 (PC 가이드 7절).
+`joints.yaml`을 바꿨거나 새로 보정했으면 PC가 scp로 가져가 커밋합니다 (PC 가이드 7절). Jetson에서 git이 됐다면 Jetson에서 직접 커밋·push해도 됩니다.
 
 ## 막혔을 때
 

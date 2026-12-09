@@ -76,7 +76,7 @@ Agent는 작업 전에 이 문서를 먼저 읽습니다. 자세한 근거는 �
 ## 7. 남은 일 (12/9 이후)
 
 - 다음 개방일(12/10, 12/16): 과제 범위 안 5곳(가운데, 좌우 ±50, 앞뒤 280·320) × 각도로 성공률 측정 (30초 제한), 팔을 범위 안으로 펴고 지연 다시 측정
-- YOLO: 라벨링(여러 개 라벨 가능한 도구) → 학습 → `cube_detector.py`에 YOLO 모드 연결 (A 로컬에 작업 중인 코드가 git stash에 있음)
+- YOLO: 라벨링(여러 개 라벨 가능한 도구, `data/yolo_captures_20261209/labels/`) → `tools/train_cube_yolo.py`로 학습 → `real/models/cube_yolo.pt` → `cube_detector.py --yolo`로 실물 확인. YOLO 모드 코드는 이미 있음 (학습 모델만 없음, 실물에서 아직 안 돌려 봄)
 - 가이드·PLAN의 `--color red`, `--calib` 경로 갱신. `camera_calibration.py` 카메라 방향 옵션
 - (선택) 처짐·관절 0점 오차를 넣어 재학습하면 실물 전용 보정 없이도 될 것 (2M Step 약 10시간, 12/16 전 한 번 가능)
 - B: 기본 Reward 학습(seed 5·7, 1M), 비교 표·학습 곡선, 최종 정책 Seed 0~9 결과표와 시뮬 영상

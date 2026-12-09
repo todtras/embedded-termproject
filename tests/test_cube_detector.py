@@ -7,7 +7,7 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from cube_detector import COLORS, detect  # noqa: E402
+from cube_detector import COLORS, detect, yolo_label  # noqa: E402
 
 S = 0.0006            # m/px
 U0, V0 = 320, 240     # 빨간 기준점 픽셀 = base (0.270, 0.000)
@@ -74,4 +74,16 @@ cv2.circle(img, (int(dot_uv[0]), int(dot_uv[1])), 25, (0, 0, 220), -1)
 assert detect(img, H, COLORS["red"])[0] is not None                  # 마스크 없으면 점을 큐브로 봄
 assert detect(img, H, COLORS["red"], ignore_uv=dot_uv, ignore_r_px=27)[0] is None
 
+# YOLO 후처리: 박스 안의 큐브만 본다. 박스 밖에 더 큰 빨간 물체(큐브 크기 필터는 통과하는 36 mm 방해물)가 있어도 무시
+img = scene(0.33, -0.05, 20)
+cv2.rectangle(img, (20, 20), (80, 80), (0, 0, 220), -1)
+u, v = base_to_px(0.33, -0.05)
+res, _ = detect(img, H, COLORS["red"], feature_h=0.0, roi=(u - 30, v - 30, u + 30, v + 30))
+assert abs(res[0] - 0.33) < 0.001 and abs(res[1] + 0.05) < 0.001, res[:3]
+assert detect(img, H, COLORS["red"], feature_h=0.0)[0][3]["area"] > 3000      # 박스 없으면 방해물을 잡음
+assert detect(img, H, COLORS["red"], roi=(400, 300, 450, 350))[0] is None       # 박스 안에 큐브 없음
+
+# 자동 라벨: 큐브 중심 근처, 크기 0~1
+cx, cy, w, h = map(float, yolo_label(res[3], 640, 480).split()[1:])
+assert abs(cx * 640 - u) < 3 and abs(cy * 480 - v) < 3 and 0 < w < 0.2 and 0 < h < 0.2, (cx, cy, w, h)
 print("cube_detector OK")

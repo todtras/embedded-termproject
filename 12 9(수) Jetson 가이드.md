@@ -67,6 +67,8 @@ export ROS_DOMAIN_ID=12 ROS_LOCALHOST_ONLY=0 RMW_IMPLEMENTATION=rmw_fastrtps_cpp
    이 단계를 빼먹으면 옛 설정 그대로라 지연도 그대로입니다.
 5. 카메라 패키지 다시 빌드
    ```bash
+   # 지우기 전에 7주차 YOLO 모델·데이터 백업 (큐브 탐지를 YOLO로 바꿔야 해서 필요할 수 있음)
+   mkdir -p ~/week7_backup && find ~/week7 \( -name '*.pt' -o -name '*.vision.json' -o -name 'dataset*' \) -not -path '*/.venv/*' -exec cp -r --parents {} ~/week7_backup \; ; find ~/week7_backup | head
    rm -rf ~/week7/week07_vision_control ~/week7/build ~/week7/install
    mkdir -p ~/week7 && cp -r ~/embedded-termproject/jetson/week07_vision_control ~/week7/
    cd ~/week7 && source ~/ros2_base/install/setup.bash

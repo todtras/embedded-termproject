@@ -7,7 +7,7 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from cube_detector import COLORS, detect, yolo_label  # noqa: E402
+from cube_detector import COLORS, detect, yolo_boxes, yolo_label  # noqa: E402
 
 S = 0.0006            # m/px
 U0, V0 = 320, 240     # 빨간 기준점 픽셀 = base (0.270, 0.000)
@@ -86,4 +86,24 @@ assert detect(img, H, COLORS["red"], roi=(400, 300, 450, 350))[0] is None       
 # 자동 라벨: 큐브 중심 근처, 크기 0~1
 cx, cy, w, h = map(float, yolo_label(res[3], 640, 480).split()[1:])
 assert abs(cx * 640 - u) < 3 and abs(cy * 480 - v) < 3 and 0 < w < 0.2 and 0 < h < 0.2, (cx, cy, w, h)
+
+# YOLO 박스 고르기: 다른 색 큐브가 confidence가 더 높아도 색이 맞는 박스를 쓴다
+class _A(list):
+    def tolist(self): return list(self)
+
+
+class _FakeYolo:
+    def predict(self, *_, **__):
+        boxes = type("B", (), {"xyxy": _A([(u - 30, v - 30, u + 30, v + 30), (500, 20, 540, 60), (0, 0, 9, 9)]),
+                               "conf": _A([0.5, 0.9, 0.99]), "cls": _A([0.0, 0.0, 1.0])})
+        return [type("R", (), {"boxes": boxes})]
+
+
+two = scene(0.33, -0.05, 20)
+cv2.rectangle(two, (505, 25), (535, 55), (0, 200, 0), -1)         # 판 옆에 둔 초록 큐브
+rois = yolo_boxes(_FakeYolo(), two, 0, 0.4, 640)
+assert [r[4] for r in rois] == [0.9, 0.5], rois                  # 다른 클래스 제외, 높은 순
+hits = [detect(two, H, COLORS["red"], feature_h=0.0, roi=r)[0] for r in rois]
+assert hits[0] is None and abs(hits[1][0] - 0.33) < 0.001, hits
+
 print("cube_detector OK")

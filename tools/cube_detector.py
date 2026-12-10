@@ -68,14 +68,12 @@ def to_base(H: np.ndarray, uv) -> np.ndarray:
     return cv2.perspectiveTransform(pts, H).reshape(-1, 2)
 
 
-def yolo_box(model, bgr, cls_id: int, conf: float, imgsz: int):
-    """YOLO 추론 -> 해당 클래스에서 confidence가 가장 높은 박스 (x1, y1, x2, y2, conf) 또는 None."""
+def yolo_boxes(model, bgr, cls_id: int, conf: float, imgsz: int) -> list:
+    """YOLO 추론 -> 해당 클래스 박스 [(x1, y1, x2, y2, conf), ...], confidence 높은 순."""
     r = model.predict(bgr, conf=conf, imgsz=imgsz, verbose=False)[0]
-    best = None
-    for (x1, y1, x2, y2), c, k in zip(r.boxes.xyxy.tolist(), r.boxes.conf.tolist(), r.boxes.cls.tolist()):
-        if int(k) == cls_id and (best is None or c > best[4]):
-            best = (x1, y1, x2, y2, c)
-    return best
+    boxes = [(*b, c) for b, c, k in zip(r.boxes.xyxy.tolist(), r.boxes.conf.tolist(), r.boxes.cls.tolist())
+             if int(k) == cls_id]
+    return sorted(boxes, key=lambda b: -b[4])
 
 
 def detect(bgr, H, ranges, min_area_px=80, cam_xy=SIM_CAM_XY,
@@ -235,13 +233,16 @@ def main() -> int:
             st["warned"] = True
         roi = None
         if model is not None:
-            roi = yolo_box(model, frame, cls_id, args.conf, args.imgsz)
-        if model is not None and roi is None:
-            res, mask = None, np.zeros(frame.shape[:2], np.uint8)
+            rois = yolo_boxes(model, frame, cls_id, args.conf, args.imgsz)
         else:
+            rois = [None]
+        res, mask = None, np.zeros(frame.shape[:2], np.uint8)
+        for roi in rois:       # confidence 높은 순. 다른 색 큐브(판 옆에 둔 것) 박스는 색이 안 맞아 다음으로 넘어감
             res, mask = detect(frame, H, ranges, args.min_area, cam_xy, args.cam_h_mm / 1000,
                                args.feature_h_mm / 1000, max_area_mm2=args.max_area_mm2,
                                ignore_uv=ref_uv, ignore_r_px=args.ref_mask_px, roi=roi)
+            if res is not None:
+                break
         now = time.monotonic()
         if save_dir and now - st["last_save"] >= args.save_every:
             st["last_save"] = now

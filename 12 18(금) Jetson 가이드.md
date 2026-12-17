@@ -4,6 +4,10 @@ Jetson에서는 `arm_io`, 카메라(`/top_cam`), 큐브 인식(`cube_detector.py
 정책 실행과 기록은 실습실 PC에서 합니다 (`12 18(금) PC 가이드.md`). 최종 정책과 실행 설정은 `policies/FINAL_POLICY.md`.
 12/9와 같은 절차는 줄였습니다. 자세한 키·옵션은 `12 9(수) Jetson 가이드.md`, `12 2(수) Jetson 가이드.md`.
 
+> **12/17 밤 업데이트: YOLO 학습 끝남.** Roboflow export(129장, 박스 214개, 빈 판 15장)를 `data/cube_yolo_rf/`에 넣고 PC(RTX 4060 Ti, ultralytics 8.3.253 = Jetson과 같은 버전)에서 60 epoch 학습 → `real/models/cube_yolo.pt`.
+> 검증 25장: Precision 0.998, Recall 1.0, mAP50 0.995, mAP50-95 0.82 (`runs/real_logs/yolo_20261217_*`). 빈 판·그리퍼 사진에서 오검출 없음.
+> **그래서 내일은 사진 촬영·라벨링·학습(PC 3~5절, Jetson 5·6절)을 건너뛰고, `git pull` 후 YOLO 확인(PC 6절, Jetson 7절)부터** 합니다. 확인에서 실물 오차·검출이 나쁠 때만 사진 추가 → 라벨 → 재학습.
+
 ---
 
 ## 오늘 한눈에

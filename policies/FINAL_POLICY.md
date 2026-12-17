@@ -37,7 +37,7 @@ python tools/real_policy.py run --policy policies/20261209/v57_s7/policy_final.z
 
 ## YOLO (12/18 현장에서 할 일)
 
-- 사진 135장만 있음 (`data/yolo_captures_20261209/images/`), 라벨·모델 없음
+- **12/17 밤 학습 완료**: `real/models/cube_yolo.pt` (Roboflow 라벨 `data/cube_yolo_rf/`, mAP50 0.995). 내일은 실물 확인만 하면 됨. 아래는 재학습이 필요할 때 순서
 - 12/18에 팀 전원이 라벨링 → `python tools/train_cube_yolo.py --data data/yolo_captures_20261209` → `real/models/cube_yolo.pt` → `cube_detector.py --yolo real/models/cube_yolo.pt`로 실물 확인
 - 한 장에 큐브가 여러 개인 사진(책상 위 안 쓰는 큐브)이 약 94장 → 큐브마다 다 라벨링. 빈 판 사진 10~20장 추가 촬영
 - YOLO 모드가 되면 Jetson 명령에 `--yolo real/models/cube_yolo.pt`만 추가한다 (나머지 옵션 그대로). 안 되면 색 검출 설정(위 실행 설정)으로 리허설한다

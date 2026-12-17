@@ -99,6 +99,21 @@ python3 tools/cube_detector.py --calib runs/real_logs/calib_20261209_rot180.yaml
   ```
 - 주황 큐브면 `--color orange`
 
+## 4-1. 서보 가속도 바꾸기 (PC 1-1절 부드럽게 하기 A/B)
+
+PC 쪽이 2회씩 비교하는 동안 값을 바꿔 줍니다. **팔을 받치고 토크 OFF → 값 변경 → 터미널 1의 `arm_io` Ctrl+C 후 다시 실행 → 토크 ON.**
+```bash
+F=~/week9/week09_mujoco_ros/config/joints.yaml
+grep -E "^(write_acceleration|control_hz):" $F                                   # 지금 값 (100 / 30.0)
+sed -i 's/^write_acceleration: .*/write_acceleration: 50/' $F                     # 50으로 (더 부드럽게는 30)
+sed -i 's/^control_hz: .*/control_hz: 60.0/' $F                                   # (선택) 제어 주기 60 Hz
+sed -i 's/^control_hz: .*/control_hz: 30.0/' $F                                   # 60이 별로면 되돌리기
+grep -E "^(write_acceleration|control_hz):" $F                                   # 바뀐 값 확인
+```
+- `--symlink-install`로 빌드했으면 다시 빌드할 필요 없이 `arm_io` 재시작만 하면 됩니다. 값이 안 바뀐 것 같으면 `~/week9/install/week09_mujoco_ros/share/week09_mujoco_ros/config/joints.yaml`도 같은 값인지 확인 (다르면 0절 3처럼 다시 빌드)
+- 확정한 값은 PC 기록지에 적고, PC가 정리 때 이 파일을 가져가 커밋합니다 (PC 가이드 4절)
+- **정책 테스트(PC 2절)를 시작한 뒤에는 바꾸지 않습니다**
+
 ## 5. 정리
 
 ```bash
@@ -112,6 +127,7 @@ ros2 service call /robot/set_torque std_srvs/srv/SetBool "{data: false}"   # 팔
 | 증상 | 확인 |
 |---|---|
 | `arm_io`가 포트를 못 엶 | `sudo fuser /dev/ttyACM0`, USB 다시 꽂기 |
+| `control_hz` 60에서 쓰기 실패 로그·끊김 | 30.0으로 되돌리고 `arm_io` 재시작 |
 | PC에서 토픽이 안 보임 | 양쪽 `ROS_DOMAIN_ID=12`, `ROS_LOCALHOST_ONLY=0`, `ping 192.168.5.6` |
 | `No module named ultralytics` | `source ~/week7/.venv/bin/activate` 했는지 |
 | `No module named rclpy` (venv 안에서) | venv를 켠 **뒤에** `source ~/ros2_base/install/setup.bash` 했는지 |

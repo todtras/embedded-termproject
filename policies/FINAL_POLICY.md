@@ -17,6 +17,7 @@ PC:
 ```
 python tools/real_policy.py run --policy policies/20261209/v57_s7/policy_final.zip --config policies/20261209/v57_s7/config.yaml --live --go-home --grip-offset 0.174 --place-cmd-z --joint-i-gain 0.3
 ```
+- Jetson `arm_io`: `joints.yaml`의 `write_acceleration`·`control_hz`는 12/18 부드럽게 하기 A/B로 정함 (기존 100 / 30). 정한 값을 여기에 적는다: 
 - 주황 큐브면 `--color orange`, `--grip-offset`은 다시 잰다.
 - 카메라가 움직였으면(큐브 인식이 자로 잰 값과 5 mm 넘게 다르면) `camera_calibration.py`로 다시 보정하고 `--calib` 경로를 바꾼다.
 

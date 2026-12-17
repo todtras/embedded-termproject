@@ -12,7 +12,7 @@ Jetson (`~/week7/.venv` 켠 뒤, YOLO 모드):
 ```
 python3 tools/cube_detector.py --calib runs/real_logs/calib_20261209_rot180.yaml --color green --yolo real/models/cube_yolo.pt --offset-mm 9 7 --print
 ```
-- YOLO 모델 `real/models/cube_yolo.pt`: 12/17 학습 (Roboflow 라벨 129장 `data/cube_yolo_rf/`, 검증 mAP50 0.995). YOLO가 안 되면 `--yolo ...`를 빼면 12/9 색 모드
+- YOLO 모델 `real/models/cube_yolo.pt`: 12/17 학습 (Roboflow 라벨 129장 `data/cube_yolo_rf/`, 검증 mAP50 0.995). **YOLO는 과제 규정상 필수라 빼지 않는다** (안 될 때는 `--conf`·보정·재학습으로 해결)
 PC:
 ```
 python tools/real_policy.py run --policy policies/20261209/v57_s7/policy_final.zip --config policies/20261209/v57_s7/config.yaml --live --go-home --grip-offset 0.174 --place-cmd-z --joint-i-gain 0.3

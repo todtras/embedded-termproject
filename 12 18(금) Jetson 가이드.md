@@ -118,5 +118,7 @@ ros2 service call /robot/set_torque std_srvs/srv/SetBool "{data: false}"   # 팔
 | 큐브를 놓쳤다 잡았다 함 | `--conf 0.25`로 낮춰 봄 (바꾸면 기록) |
 | 큐브 대신 손·기준점·마운트를 잡음 | `--color`가 실제 큐브 색인지 |
 | x·y가 자와 5 mm 넘게 다름 | 카메라가 움직임 → 4절 다시 보정 |
-| YOLO 모드가 느림 (`/cube/pose` 10 Hz 미만) | `--imgsz 480`. 그래도 안 되면 `--yolo ...`를 빼고 색 모드로 진행, PC 기록지에 기록 |
+| YOLO 모드가 느림 (`/cube/pose` 10 Hz 미만) | `--imgsz 480` (PC 기록지에 기록). **YOLO는 규정상 필수라 `--yolo`를 빼지 않음** |
 | `sequence size exceeds remaining buffer` | 다른 ROS 버전 기기 때문. 토픽이 오가면 무시 |
+
+잘 안될 때 증상별 대처와 원칙은 PC 가이드 맨 끝 **"갑자기 잘 안될 때"** 에 있습니다.

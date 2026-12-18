@@ -48,7 +48,9 @@ class PolicyController:
     def __init__(self, policy_path: str, config_path: str | None = None,
                  grip_closed_cmd: float | None = None, grip_open_cmd: float | None = None,
                  grip_offset: float = 0.0, fk_corr_mm=(0.0, 0.0, 0.0), place_cmd_z: bool = False,
-                 joint_i_gain: float = 0.0, joint_i_max: float = 0.06) -> None:
+                 joint_i_gain: float = 0.0, joint_i_max: float = 0.06,
+                 soft_release: bool = False, release_tol_mm: float = 5.0, release_wait_steps: int = 20,
+                 release_ramp_steps: int = 6, release_hold_steps: int = 10) -> None:
         from pickplace.policy import load_for_inference
         # 시뮬 모델은 FK·IK 계산용으로만 쓴다 (물리 Step 안 함)
         self.kin = PickPlaceEnv(config_path=config_path)
@@ -76,6 +78,21 @@ class PolicyController:
         self.joint_i_gain = float(joint_i_gain)
         self.joint_i_max = float(joint_i_max)
         self._jint = np.zeros(5)
+        # 12/18 실물: 정책이 큐브 밑면 ~14 mm 높이에서 열기 시작하고, 열리는 동안 손끝이 17 mm 뒤로 빠져 큐브가
+        # 떨어지며 비뚤어졌다 (12/9 로그도 같음). soft_release면 PLACE 단계의 놓기만 바꾼다 (정책·관측은 그대로):
+        #  1) 정책이 열기를 내도 손끝이 "GRASP 단계 최저 높이 + release_tol"까지 내려올 때까지 그리퍼는 닫힌 채 (최대 release_wait_steps)
+        #  2) 열기 시작하면 release_hold_steps 동안 팔 관절을 고정하고, 그리퍼는 release_ramp_steps에 걸쳐 천천히 연다
+        self.soft_release = bool(soft_release)
+        self.release_tol = float(release_tol_mm) / 1000.0
+        self.release_wait_steps = int(release_wait_steps)
+        self.release_ramp_steps = max(1, int(release_ramp_steps))
+        self.release_hold_steps = max(self.release_ramp_steps, int(release_hold_steps))
+        self._grasp_z = None        # GRASP 단계 손끝 최저 높이 (큐브가 바닥에 있을 때)
+        self._phys_closed = False   # 실제로 보낸 그리퍼 명령이 닫힘인지
+        self._rel_wait = 0
+        self._rel_prev_z = None
+        self._rel_k = None          # 놓기 진행 Step (None = 아직 안 놓음)
+        self._rel_q = None
         self.eef_target = np.zeros(3)
         self.roll_target = 0.0
         self.grip_close_cmd = False
@@ -121,6 +138,43 @@ class PolicyController:
         self._held = None
         self._last_cmd = None
         self._jint = np.zeros(5)
+        self._grasp_z = None
+        self._phys_closed = False
+        self._rel_wait = 0
+        self._rel_prev_z = None
+        self._rel_k = None
+        self._rel_q = None
+
+    def _apply_soft_release(self, sig: Signals, stage: int, prev_target: np.ndarray, command: np.ndarray) -> np.ndarray:
+        """PLACE에서 놓는 동작만 바꾼다 (설명은 __init__). command를 고쳐서 돌려준다."""
+        k = self.kin
+        if stage == Stage.GRASP:                                    # 큐브가 바닥에 있을 때 손끝 최저 높이 = 놓을 높이
+            z = float(sig.tip_xyz[2])
+            self._grasp_z = z if self._grasp_z is None else min(self._grasp_z, z)
+            self._rel_k, self._rel_wait, self._rel_prev_z = None, 0, None   # (다시) 잡는 중 → 놓기 상태 초기화
+        if self._rel_k is None:
+            wants_open = not self.grip_close_cmd
+            if not (wants_open and self._phys_closed and self._grasp_z is not None and stage == Stage.PLACE):
+                return command
+            z = float(sig.tip_xyz[2])
+            low = z <= self._grasp_z + self.release_tol
+            # 바닥에 닿아 더 안 내려감 (손 안에서 큐브가 조금 밀려 손끝이 tol보다 높게 멈출 때)
+            stalled = (self._rel_prev_z is not None and self._rel_prev_z - z < 0.0005
+                       and z <= self._grasp_z + 3.0 * self.release_tol)
+            self._rel_prev_z = z
+            if not (low or stalled) and self._rel_wait < self.release_wait_steps:
+                self._rel_wait += 1
+                command[GRIPPER] = self.grip_closed_cmd                # 아직 높음: 닫은 채 정책대로 내려감
+                return command
+            self._rel_k = 0
+            self._rel_q = (self._last_cmd if self._last_cmd is not None else command)[:5].copy()
+        if self._rel_k < self.release_hold_steps:
+            frac = min(1.0, (self._rel_k + 1) / self.release_ramp_steps)
+            command[:5] = self._rel_q                                   # 팔 고정
+            command[GRIPPER] = self.grip_closed_cmd + (self.grip_open_cmd - self.grip_closed_cmd) * frac
+            self.eef_target = prev_target                               # 고정 끝나고 튀지 않게 목표도 그대로
+            self._rel_k += 1
+        return command
 
     def signals(self, q: np.ndarray, cube_xy, cube_yaw) -> Signals:
         visible = not self.tracker.grasped          # 잡는 동안은 카메라를 안 믿음 (시뮬과 같음)
@@ -172,6 +226,9 @@ class PolicyController:
         self.grip_close_cmd = bool(action[4] > 0.0)
         command = np.array([*q3, k._wrist_flex_for(q3[1], q3[2]), self.roll_target,
                             self.grip_closed_cmd if self.grip_close_cmd else self.grip_open_cmd])
+        if self.soft_release:
+            command = self._apply_soft_release(sig, stage, prev, command)
+        self._phys_closed = bool(command[GRIPPER] == self.grip_closed_cmd)
         desired = command.copy()
         if self.joint_i_gain > 0.0:
             if self._last_cmd is not None:
@@ -221,7 +278,9 @@ def cmd_sim(args) -> None:
     """시뮬 로봇을 '실물'처럼 취급: 관절각·카메라 값만 읽고, 명령을 ctrl에 넣어 물리 Step.
     env.step 평가와 성공 수가 같으면 이 제어 경로가 학습 때와 같다는 뜻."""
     import mujoco
-    ctl = PolicyController(args.policy, args.config)
+    ctl = PolicyController(args.policy, args.config, soft_release=args.soft_release,
+                           release_tol_mm=args.release_tol_mm, release_wait_steps=args.release_wait_steps,
+                           release_ramp_steps=args.release_ramp_steps, release_hold_steps=args.release_hold_steps)
     robot = PickPlaceEnv(config_path=args.config, domain_rand=args.dr)
     ok = 0
     for seed in args.seeds:
@@ -266,6 +325,9 @@ def cmd_run(args) -> None:
 
     grip = dict(grip_closed_cmd=args.grip_closed_cmd, grip_open_cmd=args.grip_open_cmd, grip_offset=args.grip_offset,
                 fk_corr_mm=tuple(args.fk_corr_mm), place_cmd_z=args.place_cmd_z,
+                soft_release=args.soft_release, release_tol_mm=args.release_tol_mm,
+                release_wait_steps=args.release_wait_steps, release_ramp_steps=args.release_ramp_steps,
+                release_hold_steps=args.release_hold_steps,
                 joint_i_gain=args.joint_i_gain, joint_i_max=args.joint_i_max)
     if args.scripted:                       # 규칙 기반 대비책 (정책 없이)
         sys.path.insert(0, str(ROOT / "tools"))
@@ -413,6 +475,13 @@ def main() -> None:
     r.add_argument("--joint-i-gain", type=float, default=0.0,
                    help="관절 오차 적분 보정 게인 (Step당, 0 = 끔). 서보 처짐으로 APPROACH에 멈출 때 0.3 정도 (12/9)")
     r.add_argument("--joint-i-max", type=float, default=0.06, help="관절 적분 보정 한계 (rad). 12/9 실측 정지 오차 최대 0.049")
+    for a in (r, s):
+        a.add_argument("--soft-release", action="store_true",
+                       help="놓기 보정: 바닥 가까이 내려온 뒤 팔을 멈추고 그리퍼를 천천히 연다 (정책은 그대로, 12/18)")
+        a.add_argument("--release-tol-mm", type=float, default=5.0, help="--soft-release: GRASP 단계 손끝 최저 높이 + 이 값 이하에서 열기")
+        a.add_argument("--release-wait-steps", type=int, default=20, help="--soft-release: 높이 기다리는 최대 Step (20 = 1초)")
+        a.add_argument("--release-ramp-steps", type=int, default=6, help="--soft-release: 그리퍼 여는 데 쓰는 Step (6 = 0.3초)")
+        a.add_argument("--release-hold-steps", type=int, default=10, help="--soft-release: 열 때 팔 고정 Step (10 = 0.5초)")
     r.add_argument("--out", default=str(ROOT / "runs" / "real_logs"))
     args = p.parse_args()
     {"sim": cmd_sim, "run": cmd_run}[args.cmd](args)

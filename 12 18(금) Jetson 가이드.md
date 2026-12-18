@@ -97,7 +97,7 @@ python3 tools/cube_detector.py --calib runs/real_logs/calib_20261209_rot180.yaml
   ```bash
   python3 tools/cube_detector.py --calib runs/real_logs/calib_20261209_rot180.yaml --color green --yolo real/models/cube_yolo.pt --offset-mm 9 7 --print
   ```
-- 주황 큐브면 `--color orange`
+- 주황 큐브면 `--color orange`, 초록·주황 둘 다 받으려면 `--color green orange` (박스마다 초록 먼저 확인. 판에 두 색이 같이 있으면 초록이 이김)
 
 ## 4-1. 서보 가속도 바꾸기 (PC 1-1절 부드럽게 하기 A/B)
 

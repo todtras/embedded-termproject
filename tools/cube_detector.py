@@ -16,6 +16,7 @@ Jetson에서 실행 (cv_bridge 안 씀). 색만 쓰면 시스템 python3 (numpy,
 YOLO 모드는 7주차 venv(ultralytics, CUDA torch)에서:
   source ~/week7/.venv/bin/activate
   python3 tools/cube_detector.py --calib real/config/calib.yaml --color green --yolo real/models/cube_yolo.pt --show --print
+  초록·주황 둘 다: --color green orange  (YOLO 박스마다 초록 먼저, 안 맞으면 주황)
   --show  : 오버레이+마스크 창 (모니터 앞에서). 창을 클릭하면 그 픽셀 HSV 출력 -> 색 범위 조정
   --print : 1초마다 큐브 x, y(mm), yaw(deg) 출력 (자로 잰 값과 비교용)
 
@@ -152,7 +153,8 @@ def load_ref_uv(path: Path):
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--calib", default="real/config/calib.yaml")
-    ap.add_argument("--color", default="red", choices=sorted(COLORS))
+    ap.add_argument("--color", nargs="+", default=["red"], choices=sorted(COLORS),
+                    help="큐브 색. 여러 개 주면 (예: --color green orange) YOLO 박스마다 순서대로 맞춰 보고 처음 맞는 색을 씀")
     ap.add_argument("--hsv", nargs=6, type=int, metavar=("HLO", "SLO", "VLO", "HHI", "SHI", "VHI"),
                     help="색 범위 직접 지정 (--color 대신)")
     ap.add_argument("--min-area", type=int, default=80, help="큐브로 볼 최소 픽셀 면적")
@@ -182,7 +184,10 @@ def main() -> int:
 
     H, (cw, ch) = load_h(Path(args.calib).expanduser())
     ref_uv = load_ref_uv(Path(args.calib).expanduser())
-    ranges = [(tuple(args.hsv[:3]), tuple(args.hsv[3:]))] if args.hsv else COLORS[args.color]
+    if args.hsv:
+        color_sets = [("hsv", [(tuple(args.hsv[:3]), tuple(args.hsv[3:]))])]
+    else:
+        color_sets = [(c, COLORS[c]) for c in dict.fromkeys(args.color)]   # 순서 유지, 중복 제거
     cam_xy = (args.cam_x_mm / 1000, args.cam_y_mm / 1000)
     model, cls_id = None, 0
     if args.yolo:
@@ -236,11 +241,15 @@ def main() -> int:
             rois = yolo_boxes(model, frame, cls_id, args.conf, args.imgsz)
         else:
             rois = [None]
-        res, mask = None, np.zeros(frame.shape[:2], np.uint8)
-        for roi in rois:       # confidence 높은 순. 다른 색 큐브(판 옆에 둔 것) 박스는 색이 안 맞아 다음으로 넘어감
-            res, mask = detect(frame, H, ranges, args.min_area, cam_xy, args.cam_h_mm / 1000,
-                               args.feature_h_mm / 1000, max_area_mm2=args.max_area_mm2,
-                               ignore_uv=ref_uv, ignore_r_px=args.ref_mask_px, roi=roi)
+        res, mask, color = None, np.zeros(frame.shape[:2], np.uint8), None
+        # confidence 높은 박스부터, 박스마다 --color 순서대로. 색이 안 맞는 박스(목록에 없는 색 큐브)는 다음으로 넘어감
+        for roi in rois:
+            for color, ranges in color_sets:
+                res, mask = detect(frame, H, ranges, args.min_area, cam_xy, args.cam_h_mm / 1000,
+                                   args.feature_h_mm / 1000, max_area_mm2=args.max_area_mm2,
+                                   ignore_uv=ref_uv, ignore_r_px=args.ref_mask_px, roi=roi)
+                if res is not None:
+                    break
             if res is not None:
                 break
         now = time.monotonic()
@@ -267,7 +276,7 @@ def main() -> int:
             st["last_print"] = now
             print("큐브 없음" if res is None else
                   f"큐브 x={res[0] * 1000:7.1f} mm  y={res[1] * 1000:7.1f} mm  yaw={math.degrees(res[2]):6.1f} deg  "
-                  f"면적={res[3]['area']:.0f}px" + (f"  YOLO {roi[4]:.2f}" if roi else ""), flush=True)
+                  f"면적={res[3]['area']:.0f}px  색={color}" + (f"  YOLO {roi[4]:.2f}" if roi else ""), flush=True)
             if save_dir:
                 print(f"저장 {st['saved']}장 -> {save_dir}", flush=True)
         if args.show:
@@ -276,7 +285,7 @@ def main() -> int:
                 cv2.rectangle(view, (int(roi[0]), int(roi[1])), (int(roi[2]), int(roi[3])), (255, 128, 0), 2)
             if res is not None:
                 cv2.drawContours(view, [np.intp(res[3]["box"])], 0, (0, 255, 0), 2)
-                cv2.putText(view, f"({res[0] * 1000:.0f}, {res[1] * 1000:.0f}) mm {math.degrees(res[2]):.0f} deg",
+                cv2.putText(view, f"{color} ({res[0] * 1000:.0f}, {res[1] * 1000:.0f}) mm {math.degrees(res[2]):.0f} deg",
                             (10, 20), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 0), 2)
             st["frame"] = frame.copy()
             cv2.imshow("cube_detector", np.hstack([view, cv2.cvtColor(mask, cv2.COLOR_GRAY2BGR)]))
@@ -286,7 +295,8 @@ def main() -> int:
     latest = QoSProfile(depth=1, reliability=qos_profile_sensor_data.reliability,
                         durability=qos_profile_sensor_data.durability, history=qos_profile_sensor_data.history)
     node.create_subscription(Image, args.topic, on_image, latest)
-    mode = f"YOLO {args.yolo} + 박스 안 색 {args.hsv or args.color}" if model else f"색만 {args.hsv or args.color} (검사용 아님)"
+    colors = "/".join(c for c, _ in color_sets)
+    mode = f"YOLO {args.yolo} + 박스 안 색 {colors}" if model else f"색만 {colors} (검사용 아님)"
     node.get_logger().info(f"{args.topic} -> /cube/pose, /cube/detected ({mode}, 보정 {args.calib})")
     try:
         rclpy.spin(node)

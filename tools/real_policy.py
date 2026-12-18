@@ -156,6 +156,21 @@ class PolicyController:
             raise RuntimeError(f"home 자세 IK 실패 ({err * 1000:.1f} mm)")
         return np.array([*q3, k._wrist_flex_for(q3[1], q3[2]), 0.0, self.grip_open_cmd])
 
+    def park_q(self, q_now: np.ndarray, eef_xyz) -> np.ndarray:
+        """카메라를 가리지 않는 대기 자세: EEF를 eef_xyz(m)로, roll 0, 그리퍼 열림."""
+        k = self.kin
+        self._set_q(q_now)
+        goal = np.asarray(eef_xyz, dtype=np.float64) - self.fk_corr
+        for seed in (q_now[:3], np.zeros(3)):
+            q3 = np.array(seed, dtype=np.float64)
+            for _ in range(6):
+                q3, err = k._solve_ik(goal, q3)
+            if err <= 2.0e-3:
+                break
+        if err > 2.0e-3:
+            raise RuntimeError(f"대기 자세 IK 실패 ({err * 1000:.1f} mm) → --park-xyz-mm 조정")
+        return np.array([*q3, k._wrist_flex_for(q3[1], q3[2]), 0.0, self.grip_open_cmd])
+
     def lift_q(self, q_now: np.ndarray, dz: float = 0.03) -> np.ndarray:
         """지금 자세에서 손끝만 dz 위로 (손목·roll·그리퍼는 그대로). 놓은 큐브를 치지 않고 홈으로 가기 전에 쓴다."""
         k = self.kin
@@ -527,13 +542,27 @@ def cmd_run(args) -> None:
 
     print("관절각·큐브 pose 기다리는 중...", flush=True)
     t0 = time.monotonic()
+    parked = False
     while st["q"] is None or cube_now()[0] is None:
         spin(0.1)
+        # 12/18 실물: 앞 회차가 홈 자세로 끝나면 팔(그리퍼)이 시작 범위 가운데 큐브를 가려 pose가 안 옴.
+        # --park면 카메라를 가리지 않는 대기 자세로 옮긴 뒤 다시 기다린다.
+        if (args.park and args.live and not parked and st["q"] is not None
+                and time.monotonic() - t0 > 2.0):
+            park = ctl.park_q(st["q"], np.asarray(args.park_xyz_mm) / 1000.0)
+            print(f"큐브가 안 보임 (팔에 가렸을 수 있음) → 대기 자세로 {args.home_seconds:.0f}초 동안 이동: {np.round(park, 3)}")
+            if input("움직입니다. 계속? [y/N] ").strip().lower() != "y":
+                sys.exit("취소")
+            move_to(park, args.home_seconds)
+            spin(1.0)
+            parked = True
+            t0 = time.monotonic()
         if time.monotonic() - t0 > 10.0:
             print(f"  10초 동안 못 받음: joint_states {'OK' if st['q'] is not None else '없음'}, "
                   f"cube pose {'OK' if cube_now()[0] is not None else '없음/오래됨'}", flush=True)
             t0 = time.monotonic()
     xy, yaw = cube_now()
+    seed_pose = (xy.copy(), float(yaw))     # 홈 자세에서 가려질 때 첫 관측으로 쓸 값 (큐브는 잡기 전엔 안 움직임)
     tip = ctl.tip_xyz(st["q"])
     print(f"시작: 관절 {np.round(st['q'], 3)}\n      손끝 FK {np.round(tip * 1000, 1)} mm, "
           f"큐브 ({xy[0] * 1000:.1f}, {xy[1] * 1000:.1f}) mm yaw {np.degrees(yaw):.1f}°", flush=True)
@@ -554,13 +583,19 @@ def cmd_run(args) -> None:
     # 12/18 실물(policy_132910): input() 동안은 콜백이 안 돌아 시작 직후 큐브 pose가 오래된 값 → 첫 7 Step(0.35초)을
     # '큐브 모름' 상태로 돌았다. 시뮬은 첫 Step부터 카메라 값이 있으므로 학습에 없던 상황이라 정책이 손목을 최대로
     # 돌려(roll 0.58 rad) 큐브를 가로로 잡으려 했다. → 새 pose를 받은 뒤에 시작한다.
+    # 12/18: 홈 자세에서 그리퍼가 큐브를 가리면 새 pose가 안 와 여기서 멈췄다. 1초 안에 안 오면 홈으로 가기 전에 본
+    # 위치(seed_pose)를 첫 관측으로 쓴다. 정책의 큐브 추정은 안 보이는 동안 마지막 값을 유지하고, 보이면 카메라로 갱신됨.
     spin(0.2)
     t0 = time.monotonic()
+    use_seed = False
     while cube_now()[0] is None:
         spin(0.05)
-        if time.monotonic() - t0 > 3.0:
-            print("  큐브 pose를 3초째 못 받음 (카메라·cube_detector 확인). 계속 기다립니다...", flush=True)
-            t0 = time.monotonic()
+        if time.monotonic() - t0 > 1.0:
+            use_seed = True
+            print(f"  큐브가 지금 안 보임 (홈 자세에서 가림) → 홈 이동 전 위치 ({seed_pose[0][0] * 1000:.1f}, "
+                  f"{seed_pose[0][1] * 1000:.1f}) mm, yaw {np.degrees(seed_pose[1]):.1f}°로 시작. 그 사이 큐브를 옮겼으면 Ctrl+C",
+                  flush=True)
+            break
     log = StepLog(args.out)
     ctl.reset(st["q"])
     last_stage = -1
@@ -574,6 +609,8 @@ def cmd_run(args) -> None:
             next_t += STEP_S
             q = st["q"].copy()
             cube_xy, cube_yaw = cube_now()
+            if use_seed and cube_xy is None and ctl.steps == 0:
+                cube_xy, cube_yaw = seed_pose
             out = ctl.step(q, cube_xy, cube_yaw)
             if args.live:
                 publish(out["command"])
@@ -640,6 +677,10 @@ def main() -> None:
                    help="HOLD에서 정책을 멈추고 SEC초 뒤 손끝 3 cm 올린 다음 홈 자세로 이동 (--live, --stop-at-hold 포함). "
                         "이동 시간은 --home-seconds")
     r.add_argument("--pose-topic", default="/cube/pose")
+    r.add_argument("--park", action="store_true",
+                   help="시작할 때 큐브가 2초 안 보이면 (팔에 가림) 카메라를 안 가리는 대기 자세로 옮긴 뒤 다시 기다림 (--live)")
+    r.add_argument("--park-xyz-mm", type=float, nargs=3, default=(170.0, 0.0, 80.0), metavar=("X", "Y", "Z"),
+                   help="--park 대기 자세의 EEF 위치 (mm). 시작 범위 x 270~330보다 로봇 쪽")
     r.add_argument("--grip-open-cmd", type=float, default=1.056,
                    help="실물 그리퍼 열림 명령. 시뮬 열림 0.80 + grip-offset 0.256 (6주차 값 0.80은 시뮬 기준 덜 열림)")
     r.add_argument("--grip-closed-cmd", type=float, default=0.00, help="실물 그리퍼 닫힘 명령 (6주차 0.00)")

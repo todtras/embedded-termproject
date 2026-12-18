@@ -52,11 +52,21 @@ class PolicyController:
                  soft_release: bool = False, release_gap_mm: float = 3.0, release_open_steps: int = 10,
                  release_gate: bool = False, release_tol_mm: float = 5.0, release_wait_steps: int = 20,
                  release_ramp_steps: int = 1, release_hold_steps: int = 10,
-                 release_lift_mm: float = 35.0, release_lift_step_mm: float = 3.0) -> None:
+                 release_lift_mm: float = 35.0, release_lift_step_mm: float = 3.0,
+                 goal_offset_mm=(0.0, 0.0)) -> None:
         from pickplace.policy import load_for_inference
         # 시뮬 모델은 FK·IK 계산용으로만 쓴다 (물리 Step 안 함)
         self.kin = PickPlaceEnv(config_path=config_path)
         self.cfg = self.kin.cfg
+        # 12/18 실물: 순정 정책이 놓은 큐브가 정책이 생각한 위치(놓는 순간 추정)보다 x로 ~13 mm 로봇 쪽에 떨어짐
+        # (policy_125303/125705/130225/132008). goal_offset이면 정책 관측·FSM에 들어가는 목표 좌표만 옮긴다
+        # (행동은 정책 그대로 = 관측 보정, --offset-mm과 같은 종류). 기본 0 = 예전과 같음.
+        self.goal_offset = np.asarray(goal_offset_mm, dtype=np.float64) / 1000.0
+        if np.any(self.goal_offset != 0.0):
+            import copy
+            self.cfg = copy.deepcopy(self.cfg)
+            g = np.asarray(self.cfg["advanced"]["goal_xy"], dtype=np.float64) + self.goal_offset
+            self.cfg["advanced"]["goal_xy"] = [float(g[0]), float(g[1])]
         self.model = None if policy_path is None else load_for_inference(policy_path)
         self.tracker = StageTracker(self.cfg)
         self.grip_open_cmd = self.kin._open_rad if grip_open_cmd is None else float(grip_open_cmd)
@@ -407,7 +417,7 @@ def cmd_sim(args) -> None:
                            release_gate=args.release_gate, release_tol_mm=args.release_tol_mm,
                            release_wait_steps=args.release_wait_steps, release_ramp_steps=args.release_ramp_steps,
                            release_hold_steps=args.release_hold_steps,
-                           release_lift_mm=args.release_lift_mm)
+                           release_lift_mm=args.release_lift_mm, goal_offset_mm=tuple(args.goal_offset_mm))
     robot = PickPlaceEnv(config_path=args.config, domain_rand=args.dr)
     ok = 0
     for seed in args.seeds:
@@ -458,7 +468,7 @@ def cmd_run(args) -> None:
                 release_gate=args.release_gate, release_tol_mm=args.release_tol_mm,
                 release_wait_steps=args.release_wait_steps, release_ramp_steps=args.release_ramp_steps,
                 release_hold_steps=args.release_hold_steps,
-                release_lift_mm=args.release_lift_mm)
+                release_lift_mm=args.release_lift_mm, goal_offset_mm=tuple(args.goal_offset_mm))
     if args.scripted:                       # 규칙 기반 대비책 (정책 없이)
         sys.path.insert(0, str(ROOT / "tools"))
         from scripted_controller import ScriptedController
@@ -648,6 +658,10 @@ def main() -> None:
                         help="PLACE에서 정책이 열기를 내면 이어받아: 바닥 근처까지 천천히 하강 → 정지 → 천천히 열기 → 수직 상승 (12/18)")
         sp.add_argument("--release-gap-mm", type=float, default=3.0, help="--soft-release: 놓을 때 큐브 밑면 높이 (바닥 위 mm)")
         sp.add_argument("--release-open-steps", type=int, default=10, help="--soft-release: 그리퍼 여는 데 쓰는 Step (10 = 0.5초)")
+        sp.add_argument("--goal-offset-mm", type=float, nargs=2, default=(0.0, 0.0), metavar=("DX", "DY"),
+                        help="정책 관측·FSM의 목표 좌표에 더할 값(mm). 행동은 정책 그대로 (관측 보정). "
+                             "12/18 순정 로그: 놓은 큐브가 x로 ~13 mm 짧음. 단 시뮬에서 목표를 옮기면 정책이 불안정 "
+                             "(학습 내내 목표 고정이라): 10 mm → 큐브는 ~3 mm만 더 가고 7판 중 2판 실패. 기본 0 = 끔")
         sp.add_argument("--release-gate", action="store_true",
                         help="(--soft-release 대신) 정책 움직임은 그대로, 바닥 가까이 올 때까지 그리퍼를 닫아 두고 열 때 팔 고정 + 천천히 열기 (Jetson 12/18)")
         sp.add_argument("--release-tol-mm", type=float, default=5.0, help="--release-gate: GRASP 단계 손끝 최저 높이 + 이 값 이하에서 열기")
@@ -658,6 +672,9 @@ def main() -> None:
         sp.add_argument("--release-lift-mm", type=float, default=35.0,
                         help="--release-gate: 연 뒤 손끝이 잡은 높이 + 이 값이 될 때까지 수직으로만 올리고 정책에 돌려줌")
     args = p.parse_args()
+    if any(args.goal_offset_mm):
+        print(f"[주의] --goal-offset-mm {args.goal_offset_mm[0]:+.1f} {args.goal_offset_mm[1]:+.1f}: "
+              "정책에 주는 목표 좌표를 옮깁니다 (검사에서 쓸지는 따로 결정)", flush=True)
     if args.soft_release and args.release_gate:
         p.error("--soft-release와 --release-gate는 같이 쓰지 않습니다 (하나만)")
     {"sim": cmd_sim, "run": cmd_run}[args.cmd](args)

@@ -1,7 +1,7 @@
 """Small Feetech servo interface adapted from the vendor driver."""
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Dict, List, Tuple
 
 import yaml
@@ -27,6 +27,9 @@ class JointConfig:
     servo_type: str
     write_speed: int
     write_acceleration: int
+    # 12/18: 관절별 가속도 (joints.yaml write_acceleration_joint). 없는 관절은 write_acceleration.
+    # 그리퍼만 빨리 열리게 하려고 넣음 (열기 명령 후 실제로 열리기까지 0.2 s 동안 팔이 5 mm 뒤로 빠짐).
+    write_acceleration_joint: Dict[str, int] = field(default_factory=dict)
 
 
 def load_joint_config(path: str) -> JointConfig:
@@ -72,6 +75,9 @@ def load_joint_config(path: str) -> JointConfig:
         servo_type=servo_type,
         write_speed=int(raw.get("write_speed", 3000)),
         write_acceleration=int(raw.get("write_acceleration", 30)),
+        write_acceleration_joint={
+            str(k): int(v) for k, v in (raw.get("write_acceleration_joint") or {}).items()
+        },
     )
 
 
@@ -173,8 +179,10 @@ class FeetechBus:
             group = packet.groupSyncWrite
             group.clearParam()
             try:
-                for servo_id, target in command.items():
-                    if not packet.SyncWritePosEx(servo_id, max(0, min(4095, target)), speed, acceleration):
+                acc_joint = self.config.write_acceleration_joint
+                for name, (servo_id, target) in zip(self.config.joint_names, command.items()):
+                    acc = acc_joint.get(name, acceleration)
+                    if not packet.SyncWritePosEx(servo_id, max(0, min(4095, target)), speed, acc):
                         raise RuntimeError(f"servo {servo_id}: sync write 파라미터 추가 실패")
                 comm = group.txPacket()
             finally:

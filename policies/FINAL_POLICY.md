@@ -19,9 +19,9 @@ python tools/real_policy.py run --policy policies/20261209/v57_s7/policy_final.z
 ```
 - Jetson `arm_io` (`~/week9/week09_mujoco_ros/config/joints.yaml`, 저장소 사본 `jetson/week09_mujoco_ros/config/joints.yaml`):
   - `control_hz: 30.0`, `write_acceleration: 50` (12/18 A/B: 100보다 덜 덜컥거림)
-  - **그리퍼만** `write_acceleration_joint: {gripper: 200}`, `max_vel_rad_s.gripper: 5.5` (12/18: 놓는 위치가 짧던 것 개선, 중앙 시작은 목표에 정확히 안착. 254/6.0은 너무 던짐, 150/4.5는 좌우 부족). `hardware_interface.py`의 관절별 가속도 코드가 있어야 적용됨
+  - **그리퍼만** `write_acceleration_joint: {gripper: 254}` (최대), `max_vel_rad_s.gripper: 6.0` (12/18: 놓는 위치가 짧던 것 개선. 150/4.5·200/5.5도 시험했으나 최대가 가장 나음). `hardware_interface.py`의 관절별 가속도 코드가 있어야 적용됨
   - `zero_offset_rad` 전부 0 (12/18 pan 0점 보정 시도는 잡기가 나빠져 되돌림)
-  - 확인: `grep -n "gripper: 5.5\|gripper: 200" ~/week9/week09_mujoco_ros/config/joints.yaml` 두 줄이 나와야 함
+  - 확인: `grep -n "gripper: 6.0\|gripper: 254" ~/week9/week09_mujoco_ros/config/joints.yaml` 두 줄이 나와야 함
 - 쓰지 않는 옵션: `--soft-release`, `--release-gate` (규칙 기반 우려, 실물에서도 순정보다 나쁨), `--goal-offset-mm` (시뮬에서 효과 없음), `--park` (가려질 때만 쓰는 시작 보조, 기본 끔)
 - `--color green orange`는 두 색 모두 받는다. 큐브 색이 바뀌면 `--grip-offset`은 다시 잰다.
 - 카메라가 움직였으면(큐브 인식이 자로 잰 값과 5 mm 넘게 다르면) `camera_calibration.py`로 다시 보정하고 `--calib` 경로를 바꾼다.

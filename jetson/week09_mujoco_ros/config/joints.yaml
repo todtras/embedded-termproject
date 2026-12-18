@@ -46,7 +46,7 @@ max_vel_rad_s:
   elbow_flex: 2.0
   wrist_flex: 2.5
   wrist_roll: 3.0
-  gripper: 5.5     # 12/18: 3.0 → 6.0(중앙 과함) → 4.5(좌우 부족) → 5.5
+  gripper: 6.0     # 12/18: 3.0 → 6.0 → 4.5 → 5.5 → 6.0 확정 (최대가 가장 나음)
 
 device: /dev/ttyACM0
 baudrate: 1000000
@@ -61,7 +61,7 @@ write_speed: 3000
 write_acceleration: 50
 # 12/18: 관절별 가속도 (없는 관절은 위 값). 그리퍼만 최대(254)로 → 열기 명령 후 바로 열림
 write_acceleration_joint:
-  gripper: 200
+  gripper: 254
 
 feetech:
   model: STS3215

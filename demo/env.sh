@@ -23,26 +23,30 @@ fail() { printf '  \033[31m[실패]\033[0m %s\n' "$*"; }
 
 first_existing() { for f in "$@"; do [[ -n "$f" && -e "$f" ]] && { echo "$f"; return 0; }; done; return 1; }
 
-source_ros() {   # $1 = pc | jetson
-  local s
+source_ros() {   # $1 = pc | jetson.  성공하면 0
+  local s nounset=0
+  # ROS setup.bash는 정의 안 된 변수를 참조해서 set -u(nounset) 상태로 source하면 실패함 → 잠시 끔
+  [[ $- == *u* ]] && { nounset=1; set +u; }
   if [[ "$1" == pc ]]; then
     s=$(first_existing "${ROS_SETUP:-}" /opt/ros/humble/setup.bash "$REPO/runtime/ros-humble/setup.bash") \
-      || { fail "ROS 2 humble setup.bash를 못 찾음 (ROS_SETUP=... 로 지정)"; return 1; }
+      || { fail "ROS 2 humble setup.bash를 못 찾음 (ROS_SETUP=... 로 지정)"; [[ $nounset == 1 ]] && set -u; return 1; }
     # shellcheck disable=SC1090
     source "$s"
   else
     s=$(first_existing "${ROS_SETUP:-}" "$HOME/ros2_base/install/setup.bash" "$REPO/runtime/ros2_base/install/setup.bash" /opt/ros/humble/setup.bash) \
-      || { fail "ROS 2 setup.bash를 못 찾음 (ROS_SETUP=... 로 지정)"; return 1; }
+      || { fail "ROS 2 setup.bash를 못 찾음 (ROS_SETUP=... 로 지정)"; [[ $nounset == 1 ]] && set -u; return 1; }
     # shellcheck disable=SC1090
     source "$s"
     # arm_io(week9) · 카메라(week7) 워크스페이스. 팀원 방식이면 runtime/ws 하나에 둘 다 있음
     for w in "${WS_SETUPS:-}" "$HOME/week9/install/local_setup.bash" "$HOME/week7/install/local_setup.bash" \
              "$REPO/runtime/ws/install/local_setup.bash"; do
       # shellcheck disable=SC1090
-      [[ -n "$w" && -f "$w" ]] && source "$w"
+      if [[ -n "$w" && -f "$w" ]]; then source "$w"; fi
     done
-    [[ -d "$REPO/runtime/sdk" ]] && export PYTHONPATH="$REPO/runtime/sdk:$REPO/runtime/nvidia:${PYTHONPATH:-}"
+    if [[ -d "$REPO/runtime/sdk" ]]; then export PYTHONPATH="$REPO/runtime/sdk:$REPO/runtime/nvidia:${PYTHONPATH:-}"; fi
   fi
+  if [[ $nounset == 1 ]]; then set -u; fi
+  return 0
 }
 
 python_for() {   # $1 = pc | jetson → 쓸 python 경로 출력

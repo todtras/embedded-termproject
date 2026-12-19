@@ -93,7 +93,7 @@ names=(arm_io 카메라 큐브인식)
 while true; do
   for i in "${!pids[@]}"; do
     if ! kill -0 "${pids[i]}" 2>/dev/null; then
-      fail "${names[i]} 가 끝났습니다. 로그 확인: $LOG  (셋 다 종료 후 다시 실행)"
+      fail "${names[i]} 프로세스가 끝났습니다. 로그 확인: $LOG  (셋 다 종료 후 다시 실행)"
       exit 1
     fi
   done

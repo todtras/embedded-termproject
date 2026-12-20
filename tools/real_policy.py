@@ -1,23 +1,21 @@
-"""학습한 정책을 실물에서 돌리는 도구 (담당 A, 12/2 정책 시험용).
+"""학습한 정책을 실물 로봇에서 실행한다.
 
-시뮬 env.step()과 **같은 순서·같은 코드**로 관측 → 정책 → EEF 목표 누적 → IK → 관절 명령을 만든다.
-관측(observation.py), FSM(fsm.py), IK·FK(env의 시뮬 모델)를 그대로 import 하므로 시뮬과 어긋날 곳은
-입력(관절각, 카메라 큐브 위치·yaw)과 출력(서보)뿐이다.
+시뮬 env.step()과 같은 순서(관측, 정책, EEF 목표 누적, IK, 관절 명령)로 명령을 만든다.
+관측·FSM·IK는 시뮬 코드를 그대로 import 하므로 시뮬과 다른 부분은 입력(관절각, 카메라)과 출력(서보)뿐이다.
 
-C의 policy_node가 준비되면 그쪽을 쓰고, 안 되면 이 스크립트로 시험한다. 토픽은 팀가이드 2장 규격 그대로:
-  입력  /real/joint_states (JointState, name으로 매칭), /cube/pose (PoseStamped, base_link, yaw 쿼터니언),
-        /cube/detected (Bool)
-  출력  /joint_targets (JointState, 6관절 name + position)  ← --live 일 때만
+토픽
+  입력  /real/joint_states (JointState), /cube/pose (PoseStamped, base_link), /cube/detected (Bool)
+  출력  /joint_targets (JointState, 6관절)   --live 일 때만
 
 사용
   1) 시뮬 검증 (ROS 불필요):  python tools/real_policy.py sim --policy <zip>
-       → 이 스크립트의 제어 경로로 시뮬 로봇을 움직여 seed 0~9 성공 수 (env.step 평가와 같아야 함)
-  2) 그림자 모드 (실물, 서보에 안 보냄):  python tools/real_policy.py run --policy <zip>
-       → 손으로 큐브를 옮겨 보며 단계·행동이 말이 되는지 확인. 기본값이 그림자 모드.
+       이 제어 경로로 시뮬 로봇을 움직여 seed 0~9 성공 수 확인 (env.step 평가와 같아야 함)
+  2) 그림자 모드 (서보에 안 보냄):  python tools/real_policy.py run --policy <zip>
   3) 실제 실행:  python tools/real_policy.py run --policy <zip> --live --go-home
-  4) 대비책:     python tools/real_policy.py run --scripted [--live --go-home]   (학습 정책 대신 규칙 기반)
-       → 시작 자세로 천천히 이동 후, y/N 확인하고 정책 실행. Ctrl+C = 즉시 명령 중단(마지막 목표 유지).
-매 Step 기록: runs/real_logs/policy_<시각>.csv (단계, 관절, 손끝, 큐브 추정, 행동, 명령)
+  4) 규칙 기반:  python tools/real_policy.py run --scripted [--live --go-home]
+  5) 여러 회차 연속:  3)에 --repeat (HOLD → 2초 → 대기 자세, 큐브 놓고 y → 홈 → 다음 회차)
+  Ctrl+C = 명령 중단 (마지막 목표 유지)
+매 Step 기록: runs/real_logs/policy_<시각>.csv
 """
 
 from __future__ import annotations
@@ -38,12 +36,12 @@ from pickplace.env import GRIPPER, ROBOT_JOINT_NAMES, WRIST_ROLL, PickPlaceEnv  
 from pickplace.fsm import Signals, Stage, StageTracker  # noqa: E402
 from pickplace.observation import build_observation  # noqa: E402
 
-STEP_S = 0.05            # 정책 주기 50 ms (시뮬 frame_skip 25 × 2 ms)
-STALE_S = 0.2            # 이보다 오래된 큐브 pose는 미검출로 본다 (팀가이드 2장)
+STEP_S = 0.05            # 정책 주기 50 ms (시뮬 frame_skip 25 x 2 ms)
+STALE_S = 0.2            # 이보다 오래된 큐브 pose는 미검출로 본다
 
 
 class PolicyController:
-    """관절각 + 카메라 값 → 관절 명령. ROS와 무관한 핵심 (시뮬 검증과 실물이 같이 쓴다)."""
+    """관절각과 카메라 값을 받아 관절 명령을 만든다 (ROS와 무관, 시뮬 검증과 실물이 같이 씀)."""
 
     def __init__(self, policy_path: str, config_path: str | None = None,
                  grip_closed_cmd: float | None = None, grip_open_cmd: float | None = None,
@@ -58,9 +56,7 @@ class PolicyController:
         # 시뮬 모델은 FK·IK 계산용으로만 쓴다 (물리 Step 안 함)
         self.kin = PickPlaceEnv(config_path=config_path)
         self.cfg = self.kin.cfg
-        # 12/18 실물: 순정 정책이 놓은 큐브가 정책이 생각한 위치(놓는 순간 추정)보다 x로 ~13 mm 로봇 쪽에 떨어짐
-        # (policy_125303/125705/130225/132008). goal_offset이면 정책 관측·FSM에 들어가는 목표 좌표만 옮긴다
-        # (행동은 정책 그대로 = 관측 보정, --offset-mm과 같은 종류). 기본 0 = 예전과 같음.
+        # 관측·FSM에 들어가는 목표 좌표만 옮기는 보정 (실물에서 놓는 위치가 일정하게 짧을 때)
         self.goal_offset = np.asarray(goal_offset_mm, dtype=np.float64) / 1000.0
         if np.any(self.goal_offset != 0.0):
             import copy
@@ -71,39 +67,28 @@ class PolicyController:
         self.tracker = StageTracker(self.cfg)
         self.grip_open_cmd = self.kin._open_rad if grip_open_cmd is None else float(grip_open_cmd)
         self.grip_closed_cmd = self.kin._closed_rad if grip_closed_cmd is None else float(grip_closed_cmd)
-        # 실물 그리퍼 각 - grip_offset = 시뮬 그리퍼 각 (FSM·관측용). 12/2 실측: 큐브 쥔 각 실물 0.318 / 시뮬 0.062
+        # 실물 그리퍼 각 - grip_offset = 시뮬 그리퍼 각 (FSM·관측용)
         self.grip_offset = float(grip_offset)
-        # 실물 손끝 = 시뮬 FK + fk_corr. 서보 0점이 시뮬과 달라 FK가 실제 손끝에서 치우친 만큼 (12/9 실측:
-        # FK가 x +9, y +7 mm 크고 z 6 mm 낮음 → --fk-corr-mm -9 -7 6). 관측·FSM은 보정된 손끝을 보고,
-        # IK에는 보정을 뺀 목표를 넣어 실제 손끝이 목표에 가게 한다. 기본 0 = 예전과 같음.
+        # 실물 손끝 = 시뮬 FK + fk_corr (서보 0점 차이 보정). IK에는 보정을 뺀 목표를 넣는다
         self.fk_corr = np.asarray(fk_corr_mm, dtype=np.float64) / 1000.0
-        # 12/9 실물: 놓은 뒤 팔을 뻗은 채(x 384) 올리면 서보가 24 mm 처져 (명령 46 / 실제 22 mm) PLACE → HOLD 조건
-        # (손끝 40 mm 이상)을 못 넘었다. True면 PLACE 단계에서만 손끝 높이를 max(실제, 직전 명령의 FK)로 판정한다.
-        # 관측(정책 입력)은 그대로 실제 값. 시뮬·학습에는 영향 없음.
+        # PLACE에서 손끝 높이를 max(실제, 직전 명령의 FK)로 판정 (팔을 뻗으면 서보가 처져 HOLD 조건을 못 넘음)
         self.place_cmd_z = bool(place_cmd_z)
         self._last_cmd = None
-        # 12/9 실물: 큐브 가까이 낮게 뻗은 자세에서 서보가 명령보다 덜 가서(팔꿈치 0.03 rad, 손끝 6~10 mm) 정책이
-        # 작은 행동만 내며 APPROACH에 멈췄다. joint_i_gain > 0이면 관절 0~4(pan·lift·elbow·wrist_flex·roll)에
-        # 적분 보정: 직전 Step의 원래 명령 − 실제 관절각을 누적해 보내는 명령에 더한다 (±joint_i_max rad).
-        # 팔이 움직이는 중(원래 명령이 Step당 0.01 rad 넘게 바뀜)에는 지연 때문에 생기는 오차라 누적하지 않는다.
-        # 정책 관측·FSM은 그대로 실제 관절각을 본다. 0 = 끔 (예전과 같음).
+        # 관절 0~4 적분 보정: 서보가 명령보다 덜 간 만큼 누적해 명령에 더한다 (팔이 멈춰 있을 때만, 0 = 끔)
         self.joint_i_gain = float(joint_i_gain)
         self.joint_i_max = float(joint_i_max)
         self._jint = np.zeros(5)
-        # 12/18 실물: 정책이 PLACE에서 손끝 35~41 mm 높이, 최대 속도로 내려가는 중에 열기 명령을 내고 동시에
-        # 손끝이 뒤로 ~12 mm 빠져 큐브를 던지듯 놓았다 (policy_125303/125705). soft_release면 PLACE에서 정책이
-        # 처음 '열기'를 낼 때 이어받는다: 큐브 추정 xy를 goal_xy로 맞추며 큐브 밑면이 바닥 + gap까지 천천히 하강 → 0.2초 정지 →
-        # 그리퍼를 release_open_steps Step에 걸쳐 천천히 열기 → 수직 상승 → HOLD가 되면 정책에 돌려줌.
+        # soft_release: PLACE에서 정책이 처음 열기를 내면 제어를 넘겨받아
+        # 바닥 근처까지 천천히 내리고, 잠시 멈춘 뒤 천천히 열고, 수직으로 올린다
         self.soft_release = bool(soft_release)
         self.release_gap = float(release_gap_mm) / 1000.0
         self.release_open_steps = max(1, int(release_open_steps))
         self.release_phase = ""
         self._rel_t = 0
         self._rel_grip0 = 0.0
-        # (Jetson 12/18, --release-gate: --soft-release와 함께 쓰지 않음. 실물 로그 반영: 연 뒤 수직 상승) 정책이 큐브 밑면 ~14 mm 높이에서 열기 시작하고, 열리는 동안 손끝이 17 mm 뒤로 빠져 큐브가
-        # 떨어지며 비뚤어졌다 (12/9 로그도 같음). release_gate면 PLACE 단계의 놓기만 바꾼다 (정책·관측은 그대로):
-        #  1) 정책이 열기를 내도 손끝이 "GRASP 단계 최저 높이 + release_tol"까지 내려올 때까지 그리퍼는 닫힌 채 (최대 release_wait_steps)
-        #  2) 열기 시작하면 release_hold_steps 동안 팔 관절을 고정하고, 그리퍼는 release_ramp_steps에 걸쳐 천천히 연다
+        # release_gate: 정책 움직임은 그대로 두고 PLACE의 놓기만 바꾼다 (soft_release와 같이 쓰지 않음)
+        #  1) 손끝이 GRASP 때 높이 + release_tol까지 내려올 때까지 그리퍼를 닫아 둔다
+        #  2) 열 때는 팔을 고정하고 천천히 연 뒤 수직으로 올린다
         self.release_gate = bool(release_gate)
         self.release_tol = float(release_tol_mm) / 1000.0
         self.release_wait_steps = int(release_wait_steps)
@@ -114,7 +99,7 @@ class PolicyController:
         self._rel_wait = 0
         self._rel_prev_z = None
         self._rel_k = None          # 놓기 진행 Step (None = 아직 안 놓음)
-        self._rel_phase = ""        # "" → open (팔 고정, 열기) → lift (수직 상승) → done
+        self._rel_phase = ""        # "", open(팔 고정, 열기), lift(수직 상승), done
         self._rel_eef = None
         self.release_lift = float(release_lift_mm) / 1000.0
         self.release_lift_step = float(release_lift_step_mm) / 1000.0
@@ -123,27 +108,30 @@ class PolicyController:
         self.roll_target = 0.0
         self.grip_close_cmd = False
         self.steps = 0
-        # task.control.action_repeat: 정책은 N Tick마다 한 번 결정, 사이 Tick은 같은 행동 (env.step과 같음)
+        # 정책은 action_repeat Tick마다 한 번 결정 (env.step과 같음)
         self.action_repeat = max(1, int(self.cfg.get("task", {}).get("control", {}).get("action_repeat", 1)))
         self._held = None    # (obs, action)
 
     # -------------------------------------------------- kinematics (시뮬 모델)
     def _set_q(self, q: np.ndarray) -> None:
+        """시뮬 모델에 관절각을 넣고 순기구학만 계산."""
         import mujoco
         k = self.kin
         k.data.qpos[k._qpos_adr] = q
         mujoco.mj_kinematics(k.model, k.data)
 
     def tip_xyz(self, q: np.ndarray) -> np.ndarray:
+        """관절각 -> 잡는 점 위치 (보정 포함, m)."""
         self._set_q(q)
         return self.kin.grasp_point_position() + self.fk_corr
 
     def eef_xyz(self, q: np.ndarray) -> np.ndarray:
+        """관절각 -> EEF(gripperframe) 위치 (보정 포함, m)."""
         self._set_q(q)
         return self.kin.eef_position() + self.fk_corr
 
     def home_q(self, q_now: np.ndarray) -> np.ndarray:
-        """시뮬 reset과 같은 시작 자세: home_eef_xyz, roll 0, 그리퍼 열림."""
+        """시뮬 reset과 같은 시작 자세의 관절각 (home_eef_xyz, roll 0, 그리퍼 열림)."""
         k = self.kin
         self._set_q(q_now)
         for seed in (q_now[:3], np.zeros(3)):     # 뻗은 자세에서 출발하면 못 풀 수 있어 중립 자세로 재시도
@@ -157,7 +145,7 @@ class PolicyController:
         return np.array([*q3, k._wrist_flex_for(q3[1], q3[2]), 0.0, self.grip_open_cmd])
 
     def park_q(self, q_now: np.ndarray, eef_xyz) -> np.ndarray:
-        """카메라를 가리지 않는 대기 자세: EEF를 eef_xyz(m)로, roll 0, 그리퍼 열림."""
+        """카메라를 가리지 않는 대기 자세의 관절각 (EEF를 eef_xyz로)."""
         k = self.kin
         self._set_q(q_now)
         goal = np.asarray(eef_xyz, dtype=np.float64) - self.fk_corr
@@ -172,7 +160,7 @@ class PolicyController:
         return np.array([*q3, k._wrist_flex_for(q3[1], q3[2]), 0.0, self.grip_open_cmd])
 
     def lift_q(self, q_now: np.ndarray, dz: float = 0.03) -> np.ndarray:
-        """지금 자세에서 손끝만 dz 위로 (손목·roll·그리퍼는 그대로). 놓은 큐브를 치지 않고 홈으로 가기 전에 쓴다."""
+        """지금 자세에서 손끝만 dz 올린 관절각. 못 올리면 지금 자세 그대로."""
         k = self.kin
         self._set_q(q_now)
         q3 = q_now[:3].copy()
@@ -180,14 +168,14 @@ class PolicyController:
         for _ in range(8):
             q3, _ = k._solve_ik(goal, q3)
         up = np.array([*q3, k._wrist_flex_for(q3[1], q3[2]), q_now[WRIST_ROLL], q_now[GRIPPER]])
-        # 뻗은 자세에선 3 cm를 다 못 올릴 수 있음 (도달 한계) → 손끝이 1 cm 이상 올라가면 그대로 쓰고, 아니면 바로 홈으로
+        # 뻗은 자세에서는 다 못 올릴 수 있어 1 cm 미만이면 포기
         if self.tip_xyz(up)[2] - self.tip_xyz(q_now)[2] < 0.01:
             return q_now.copy()
         return up
 
     # -------------------------------------------------- episode
     def reset(self, q: np.ndarray) -> None:
-        """env.reset과 같이: EEF 목표 = 현재 EEF, roll 목표 = 현재 roll, 그리퍼 열기 명령."""
+        """에피소드 시작. env.reset처럼 목표를 현재 자세로 맞춘다."""
         self.tracker.reset()
         self.eef_target = self.eef_xyz(q)
         self.roll_target = float(q[WRIST_ROLL])
@@ -208,13 +196,13 @@ class PolicyController:
         self._rel_eef = None
 
     def _release_override(self, action: np.ndarray, q: np.ndarray, stage: int):
-        """soft_release: 행동을 덮어쓰고 (행동, 그리퍼 명령값 또는 None)을 돌려준다."""
+        """soft_release 단계 진행. 반환: (덮어쓴 행동, 그리퍼 명령값 또는 None)."""
         tr, k = self.tracker, self.kin
         ph = self.release_phase
         if ph == "" and stage == Stage.PLACE and self.grip_close_cmd and action[4] <= 0.0:
             ph, self._rel_t = "descend", 0
         elif ph in ("descend", "settle") and stage != Stage.PLACE:
-            ph = ""                                    # 놓침 등으로 PLACE를 벗어나면 정책에 돌려줌
+            ph = ""                                    # PLACE를 벗어나면 정책에 돌려줌
         elif ph in ("open", "lift") and stage == Stage.HOLD:
             ph = "done"
         if ph in ("", "done"):
@@ -224,27 +212,26 @@ class PolicyController:
         a = np.zeros(5)
         grip_cmd = None
         if ph in ("descend", "settle"):
-            # 잡은 큐브의 추정 xy를 목표 xy로 천천히 맞춤 (Step당 최대 2.4 mm)
+            # 큐브 추정 xy를 목표 xy로 천천히 맞춤
             exy = tr.goal_xy - np.asarray(tr.cube_xyz_est[:2], dtype=np.float64)
             a[:2] = np.clip(exy / k._action_scale[:2], -0.3, 0.3)
         if ph == "descend":
             a[4] = 1.0
-            bottom = float(tr.cube_xyz_est[2]) - tr.half            # 큐브 밑면 (잡은 오프셋 기준 추정)
+            bottom = float(tr.cube_xyz_est[2]) - tr.half            # 큐브 밑면 높이 (추정)
             dz = (tr.surface_z + self.release_gap) - bottom
-            lag = float(self.eef_target[2] - self.eef_xyz(q)[2])      # 명령이 실제보다 얼마나 아래인가
-            if dz < -0.001 and lag > -0.015 and self._rel_t <= 30:  # 최대 1.5초, 명령이 15 mm 넘게 앞서면 멈춤
+            lag = float(self.eef_target[2] - self.eef_xyz(q)[2])      # 명령 - 실제 높이
+            if dz < -0.001 and lag > -0.015 and self._rel_t <= 30:  # 최대 1.5초
                 a[2] = float(np.clip(dz / k._action_scale[2], -0.6, 0.0))
             else:
                 ph, self._rel_t = "settle", 0
-                # 하강 중 쌓인 명령(실제보다 아래 = 바닥을 누르는 목표)을 버림: 그대로 두면 큐브를 놓는 순간
-                # 팔이 그 목표로 튀며 큐브를 끌고 간다 (시뮬 seed 9: 여는 동안 손끝·큐브가 10 mm 밀림)
+                # 바닥 아래로 쌓인 목표를 버린다 (남겨 두면 여는 순간 팔이 튀어 큐브를 끌고 감)
                 self.eef_target = self.eef_xyz(q).copy()
                 a[:2] = 0.0
         elif ph == "settle":
             a[4] = 1.0
-            if self._rel_t >= 4:                                    # 0.2초 정지 (흔들림 가라앉힘)
+            if self._rel_t >= 4:                                    # 0.2초 정지
                 ph, self._rel_t = "open", 0
-                self._rel_grip0 = float(q[GRIPPER])                 # 큐브 쥔 실제 각에서부터 열기 시작
+                self._rel_grip0 = float(q[GRIPPER])                 # 지금 쥔 각에서부터 열기
         if ph == "open":
             a[4] = -1.0
             f = min(1.0, self._rel_t / self.release_open_steps)
@@ -254,7 +241,7 @@ class PolicyController:
         elif ph == "lift":
             a[4] = -1.0
             a[2] = 0.6
-            if self._rel_t > 40:                                    # 2초 올려도 HOLD가 안 되면 정책에 돌려줌
+            if self._rel_t > 40:                                    # 2초 안에 HOLD가 안 되면 정책에 돌려줌
                 ph = "done"
         self.release_phase = ph
         if ph == "done":
@@ -263,12 +250,12 @@ class PolicyController:
 
     def _apply_release_gate(self, sig: Signals, stage: int, prev_target: np.ndarray, command: np.ndarray,
                             q: np.ndarray) -> np.ndarray:
-        """--release-gate: PLACE에서 놓는 동작만 바꾼다 (설명은 __init__). command를 고쳐서 돌려준다."""
+        """release_gate 적용: PLACE에서 놓는 동작만 바꾼 command를 반환."""
         k = self.kin
-        if stage == Stage.GRASP:                                    # 큐브가 바닥에 있을 때 손끝 최저 높이 = 놓을 높이
+        if stage == Stage.GRASP:                                    # 잡을 때의 최저 높이를 놓을 높이로 기억
             z = float(sig.tip_xyz[2])
             self._grasp_z = z if self._grasp_z is None else min(self._grasp_z, z)
-            self._rel_k, self._rel_wait, self._rel_prev_z = None, 0, None   # (다시) 잡는 중 → 놓기 상태 초기화
+            self._rel_k, self._rel_wait, self._rel_prev_z = None, 0, None
             self._rel_phase = ""
         if self._rel_k is None:
             wants_open = not self.grip_close_cmd
@@ -276,30 +263,29 @@ class PolicyController:
                 return command
             z = float(sig.tip_xyz[2])
             low = z <= self._grasp_z + self.release_tol
-            # 바닥에 닿아 더 안 내려감 (손 안에서 큐브가 조금 밀려 손끝이 tol보다 높게 멈출 때)
+            # 바닥에 닿아 더 안 내려가는 경우도 열기 시작
             stalled = (self._rel_prev_z is not None and self._rel_prev_z - z < 0.0005
                        and z <= self._grasp_z + 3.0 * self.release_tol)
             self._rel_prev_z = z
             if not (low or stalled) and self._rel_wait < self.release_wait_steps:
                 self._rel_wait += 1
-                command[GRIPPER] = self.grip_closed_cmd                # 아직 높음: 닫은 채 정책대로 내려감
+                command[GRIPPER] = self.grip_closed_cmd                # 아직 높으면 닫은 채 유지
                 return command
             self._rel_k, self._rel_phase = 0, "open"
             self._rel_q = (self._last_cmd if self._last_cmd is not None else command)[:5].copy()
             self._rel_eef = self.eef_xyz(q).copy()
         if self._rel_phase == "open":
-            # 팔 고정 + 열기. 실제 개도(관절각)가 open_min을 넘으면 수직 상승으로
+            # 팔 고정하고 열기. 충분히 열리면 lift로
             frac = min(1.0, (self._rel_k + 1) / self.release_ramp_steps)
             command[:5] = self._rel_q
             command[GRIPPER] = self.grip_closed_cmd + (self.grip_open_cmd - self.grip_closed_cmd) * frac
-            self.eef_target = prev_target                               # 고정 끝나고 튀지 않게 목표도 그대로
+            self.eef_target = prev_target
             self._rel_k += 1
             if (self.tracker.grip_open >= 0.9 and self._rel_k >= self.release_ramp_steps) \
                     or self._rel_k >= self.release_hold_steps + 10:
                 self._rel_k, self._rel_phase = 0, "lift"
         elif self._rel_phase == "lift":
-            # 12/18 실물 로그: 바닥 높이에서 열자마자 정책이 팔을 옆으로 움직여(x·y 10~14 mm) 놓은 큐브를 쳤다.
-            # → xy·roll 고정한 채 손끝이 큐브 위로 (잡은 높이 + release_lift) 올라갈 때까지 수직으로만 올린다.
+            # 놓은 큐브를 치지 않게 xy·roll 고정하고 수직으로만 올린다
             k = self.kin
             self._rel_k += 1
             tgt = self._rel_eef.copy()
@@ -315,15 +301,16 @@ class PolicyController:
             self.eef_target = tgt
             if float(sig.tip_xyz[2]) >= self._grasp_z + self.release_lift or self._rel_k >= 40:
                 self._rel_phase = "done"                                # 정책에 돌려줌
-        if not self.soft_release:                                       # 실행 화면 '놓기=' 표시용 (soft와 같이 안 씀)
+        if not self.soft_release:                                       # 화면 표시용
             self.release_phase = f"gate-{self._rel_phase}" if self._rel_phase else (
                 "gate-wait" if self._rel_wait and self._rel_k is None else "")
         return command
 
     def signals(self, q: np.ndarray, cube_xy, cube_yaw) -> Signals:
-        visible = not self.tracker.grasped          # 잡는 동안은 카메라를 안 믿음 (시뮬과 같음)
+        """실물 관절각·카메라 값 -> FSM 입력 (그리퍼 각은 시뮬 기준으로 변환)."""
+        visible = not self.tracker.grasped          # 잡는 동안은 카메라 값을 쓰지 않음 (시뮬과 같음)
         q = np.array(q, dtype=np.float64)
-        q[GRIPPER] -= self.grip_offset              # 실물 그리퍼 0점 → 시뮬 기준
+        q[GRIPPER] -= self.grip_offset              # 실물 그리퍼 각을 시뮬 기준으로
         cmd = np.array([*((self.eef_target - self.eef_xyz(q)) * 10.0), self.roll_target - float(q[WRIST_ROLL]),
                         1.0 if self.grip_close_cmd else -1.0])        # env.command_offset과 같은 식
         return Signals(q=q, tip_xyz=self.tip_xyz(q), cmd_offset=cmd,
@@ -332,12 +319,12 @@ class PolicyController:
                        grip_close_cmd=self.grip_close_cmd)
 
     def act(self, obs, sig: Signals, q: np.ndarray) -> np.ndarray:
-        """행동 결정. 기본은 학습 정책; 규칙 기반 대비책(tools/real_sim.py)이 이것만 바꿔 쓴다."""
+        """관측 -> 행동 (5,). 규칙 기반 제어기는 이 메서드만 바꾼다."""
         action, _ = self.model.predict(obs, deterministic=True)
         return action
 
     def step(self, q: np.ndarray, cube_xy, cube_yaw) -> dict:
-        """한 Step: FSM 갱신 → 관측 → 정책 → 명령. env.step에서 '물리 Step 뒤'와 '다음 행동'을 합친 것."""
+        """한 Step: FSM 갱신, 관측, 정책, 관절 명령 계산. 반환: 명령과 로그용 값 dict."""
         k = self.kin
         sig = self.signals(q, cube_xy, cube_yaw)
         fsm_sig = sig
@@ -345,7 +332,7 @@ class PolicyController:
             tip = np.array(sig.tip_xyz, dtype=np.float64)
             tip[2] = max(tip[2], float(self.tip_xyz(self._last_cmd)[2]))
             fsm_sig = dataclasses.replace(sig, tip_xyz=tip)
-        stage = int(self.tracker.update(fsm_sig))   # FSM은 매 Tick 갱신 (env._tick과 같음)
+        stage = int(self.tracker.update(fsm_sig))   # FSM은 매 Tick 갱신
         if self._held is None or self.steps % self.action_repeat == 0:
             obs = build_observation(sig, self.tracker, self.cfg)
             action = np.clip(np.asarray(self.act(obs, sig, q), dtype=np.float64), -1.0, 1.0)
@@ -396,6 +383,7 @@ class PolicyController:
 
 # ====================================================================== 기록
 class StepLog:
+    """Step마다 상태·행동·명령을 CSV로 기록."""
     COLS = (["t", "stage", "grasped", "grip_open", "ik_err_mm", "cube_seen"]
             + [f"q_{n}" for n in ROBOT_JOINT_NAMES] + ["tip_x", "tip_y", "tip_z", "est_x", "est_y", "est_z"]
             + [f"a{i}" for i in range(5)] + [f"cmd_{n}" for n in ROBOT_JOINT_NAMES] + ["cube_x", "cube_y", "cube_yaw"])
@@ -424,8 +412,7 @@ class StepLog:
 
 # ====================================================================== 시뮬 검증
 def cmd_sim(args) -> None:
-    """시뮬 로봇을 '실물'처럼 취급: 관절각·카메라 값만 읽고, 명령을 ctrl에 넣어 물리 Step.
-    env.step 평가와 성공 수가 같으면 이 제어 경로가 학습 때와 같다는 뜻."""
+    """시뮬 로봇을 실물처럼 다뤄(관절각·카메라 값만 읽고 ctrl로 명령) 이 제어 경로를 검증한다."""
     import mujoco
     ctl = PolicyController(args.policy, args.config, soft_release=args.soft_release,
                            release_gap_mm=args.release_gap_mm, release_open_steps=args.release_open_steps,
@@ -439,7 +426,7 @@ def cmd_sim(args) -> None:
         robot.reset(seed=seed)
         q = robot.data.qpos[robot._qpos_adr].copy()
         ctl.reset(q)
-        queue = [robot.data.ctrl[robot._act].copy()] * (robot._action_delay + 1)   # DR 서보 지연 (env와 같음)
+        queue = [robot.data.ctrl[robot._act].copy()] * (robot._action_delay + 1)   # 서보 지연 (env와 같음)
         success = False
         stage = 0
         for _ in range(robot._max_steps):
@@ -462,10 +449,12 @@ def cmd_sim(args) -> None:
 
 # ====================================================================== 실물 (ROS 2)
 def _yaw_from_quat(o) -> float:
+    """쿼터니언 -> yaw (rad)."""
     return float(np.arctan2(2.0 * (o.w * o.z + o.x * o.y), 1.0 - 2.0 * (o.y * o.y + o.z * o.z)))
 
 
 def cmd_run(args) -> None:
+    """실물 실행 (ROS 2). 기본은 명령을 보내지 않는 그림자 모드."""
     try:
         import rclpy
         from geometry_msgs.msg import PoseStamped
@@ -484,7 +473,7 @@ def cmd_run(args) -> None:
                 release_wait_steps=args.release_wait_steps, release_ramp_steps=args.release_ramp_steps,
                 release_hold_steps=args.release_hold_steps,
                 release_lift_mm=args.release_lift_mm, goal_offset_mm=tuple(args.goal_offset_mm))
-    if args.scripted:                       # 규칙 기반 대비책 (정책 없이)
+    if args.scripted:                       # 정책 없이 규칙 기반
         sys.path.insert(0, str(ROOT / "tools"))
         from scripted_controller import ScriptedController
         ctl = ScriptedController(args.config, close_steps=args.close_steps, **grip)
@@ -503,7 +492,7 @@ def cmd_run(args) -> None:
 
     def on_pose(msg) -> None:
         st["pose"] = (msg.pose.position.x, msg.pose.position.y, _yaw_from_quat(msg.pose.orientation))
-        st["pose_t"] = time.monotonic()      # 받은 시각 기준 (PC 시계 차이 문제를 피함)
+        st["pose_t"] = time.monotonic()      # 받은 시각 기준 (기기 간 시계 차이 회피)
 
     def on_det(msg) -> None:
         st["detected"] = bool(msg.data)
@@ -526,7 +515,7 @@ def cmd_run(args) -> None:
         pub.publish(msg)
 
     def move_to(target, seconds: float, start=None) -> None:
-        """start(기본: 지금 관절각)에서 target까지 관절 공간 직선으로 천천히 이동."""
+        """start(기본: 현재 관절각)에서 target까지 관절 공간에서 천천히 이동."""
         start = st["q"].copy() if start is None else np.asarray(start, dtype=np.float64)
         n = max(1, int(seconds / STEP_S))
         for i in range(1, n + 1):
@@ -534,123 +523,218 @@ def cmd_run(args) -> None:
             spin(STEP_S)
 
     def cube_now():
+        """최근 큐브 pose (xy, yaw). 오래됐거나 미검출이면 (None, None)."""
         fresh = st["pose"] is not None and (time.monotonic() - st["pose_t"]) <= STALE_S
         if not (fresh and st["detected"]):
             return None, None
         x, y, yaw = st["pose"]
         return np.array([x, y]), yaw
 
-    print("관절각·큐브 pose 기다리는 중...", flush=True)
-    t0 = time.monotonic()
-    parked = False
-    while st["q"] is None or cube_now()[0] is None:
-        spin(0.1)
-        # 12/18 실물: 앞 회차가 홈 자세로 끝나면 팔(그리퍼)이 시작 범위 가운데 큐브를 가려 pose가 안 옴.
-        # --park면 카메라를 가리지 않는 대기 자세로 옮긴 뒤 다시 기다린다.
-        if (args.park and args.live and not parked and st["q"] is not None
-                and time.monotonic() - t0 > 2.0):
-            park = ctl.park_q(st["q"], np.asarray(args.park_xyz_mm) / 1000.0)
-            print(f"큐브가 안 보임 (팔에 가렸을 수 있음) → 대기 자세로 {args.home_seconds:.0f}초 동안 이동: {np.round(park, 3)}")
-            if input("움직입니다. 계속? [y/N] ").strip().lower() != "y":
-                sys.exit("취소")
-            move_to(park, args.home_seconds)
-            spin(1.0)
-            parked = True
-            t0 = time.monotonic()
-        if time.monotonic() - t0 > 10.0:
-            print(f"  10초 동안 못 받음: joint_states {'OK' if st['q'] is not None else '없음'}, "
-                  f"cube pose {'OK' if cube_now()[0] is not None else '없음/오래됨'}", flush=True)
-            t0 = time.monotonic()
-    xy, yaw = cube_now()
-    seed_pose = (xy.copy(), float(yaw))     # 홈 자세에서 가려질 때 첫 관측으로 쓸 값 (큐브는 잡기 전엔 안 움직임)
-    tip = ctl.tip_xyz(st["q"])
-    print(f"시작: 관절 {np.round(st['q'], 3)}\n      손끝 FK {np.round(tip * 1000, 1)} mm, "
-          f"큐브 ({xy[0] * 1000:.1f}, {xy[1] * 1000:.1f}) mm yaw {np.degrees(yaw):.1f}°", flush=True)
+    def go_home(last, target=None) -> None:
+        """지금 명령 자세에서 손끝을 3 cm 올린 뒤 홈 자세(또는 target)로 이동."""
+        last = np.asarray(last, dtype=np.float64)
+        up = ctl.lift_q(last)
+        move_to(up, 1.0, start=last)
+        move_to(ctl.home_q(up) if target is None else target, args.home_seconds, start=up)
+        spin(0.5)
+        print("홈 자세 도착" if target is None else "대기 자세 도착", flush=True)
 
-    if args.live:
-        if args.go_home:
-            home = ctl.home_q(st["q"])
-            print(f"시작 자세로 {args.home_seconds:.0f}초 동안 이동: {np.round(home, 3)}")
-            if input("움직입니다. 계속? [y/N] ").strip().lower() != "y":
-                sys.exit("취소")
-            move_to(home, args.home_seconds)
-            spin(1.0)
-        if input("정책을 실행합니다 (Ctrl+C = 멈춤). 계속? [y/N] ").strip().lower() != "y":
-            sys.exit("취소")
-    else:
-        print("그림자 모드: /joint_targets에 보내지 않음. 큐브·팔을 손으로 옮기며 단계·행동을 확인하세요.")
+    rest = {"q": None}      # --repeat 회차 사이 대기 자세 (홈 자세에서 손끝을 로봇 쪽으로 당긴 고정 자세)
 
-    # 12/18 실물(policy_132910): input() 동안은 콜백이 안 돌아 시작 직후 큐브 pose가 오래된 값 → 첫 7 Step(0.35초)을
-    # '큐브 모름' 상태로 돌았다. 시뮬은 첫 Step부터 카메라 값이 있으므로 학습에 없던 상황이라 정책이 손목을 최대로
-    # 돌려(roll 0.58 rad) 큐브를 가로로 잡으려 했다. → 새 pose를 받은 뒤에 시작한다.
-    # 12/18: 홈 자세에서 그리퍼가 큐브를 가리면 새 pose가 안 와 여기서 멈췄다. 1초 안에 안 오면 홈으로 가기 전에 본
-    # 위치(seed_pose)를 첫 관측으로 쓴다. 정책의 큐브 추정은 안 보이는 동안 마지막 값을 유지하고, 보이면 카메라로 갱신됨.
-    spin(0.2)
-    t0 = time.monotonic()
-    use_seed = False
-    while cube_now()[0] is None:
-        spin(0.05)
-        if time.monotonic() - t0 > 1.0:
-            use_seed = True
-            print(f"  큐브가 지금 안 보임 (홈 자세에서 가림) → 홈 이동 전 위치 ({seed_pose[0][0] * 1000:.1f}, "
-                  f"{seed_pose[0][1] * 1000:.1f}) mm, yaw {np.degrees(seed_pose[1]):.1f}°로 시작. 그 사이 큐브를 옮겼으면 Ctrl+C",
-                  flush=True)
-            break
-    log = StepLog(args.out)
-    ctl.reset(st["q"])
-    last_stage = -1
-    last_rel = ""
-    reached_hold = False
-    stop_at_hold = args.stop_at_hold or args.home_after is not None
-    t_start = time.monotonic()
-    next_t = t_start
-    try:
-        for _ in range(args.max_steps):
-            next_t += STEP_S
-            q = st["q"].copy()
-            cube_xy, cube_yaw = cube_now()
-            if use_seed and cube_xy is None and ctl.steps == 0:
-                cube_xy, cube_yaw = seed_pose
-            out = ctl.step(q, cube_xy, cube_yaw)
-            if args.live:
-                publish(out["command"])
-            log.write(time.monotonic() - t_start, q, out, cube_xy, cube_yaw)
-            if out["stage"] != last_stage or ctl.steps % 20 == 0:
-                est = out["cube_est"] * 1000
-                print(f"[{ctl.steps:4d}] {out['stage_name']:<9} 잡음={int(out['grasped'])} 개도={out['grip_open']:.2f} "
-                      f"손끝={np.round(out['tip'] * 1000, 0)} 추정큐브=({est[0]:.0f},{est[1]:.0f}) "
-                      f"행동={np.round(out['action'], 2)} 카메라={'O' if cube_xy is not None else 'X'}"
-                      f"{' IK거부' if out['ik_rejected'] else ''}"
-                      f"{'  규칙=' + ctl.phase if hasattr(ctl, 'phase') else ''}"
-                      f"{'  놓기=' + ctl.release_phase if ctl.release_phase else ''}", flush=True)
-                last_stage = out["stage"]
-            if ctl.release_phase != last_rel:
-                print(f"[{ctl.steps:4d}] 부드럽게 놓기: {last_rel or '-'} → {ctl.release_phase or '-'}  "
-                      f"손끝z={out['tip'][2] * 1000:.0f} mm 그리퍼명령={out['command'][5]:.2f}", flush=True)
-                last_rel = ctl.release_phase
-            if out["stage"] == Stage.HOLD and stop_at_hold:
-                print("HOLD 도달 → 정책 종료 (마지막 목표 유지)", flush=True)
-                reached_hold = True
+    def run_policy(use_seed: bool, seed_pose) -> dict:
+        """정책 1회 실행. 반환: result = hold(성공) / timeout(30초 안에 HOLD 못 함) / ctrlc, 마지막 명령, 걸린 시간."""
+        log = StepLog(args.out)
+        ctl.reset(st["q"])
+        last_stage = -1
+        last_rel = ""
+        reached_hold = False
+        res = {"result": "timeout", "command": None, "t": None, "stage": "-"}
+        t_start = time.monotonic()
+        next_t = t_start
+        try:
+            for _ in range(args.max_steps):
+                next_t += STEP_S
+                q = st["q"].copy()
+                cube_xy, cube_yaw = cube_now()
+                if use_seed and cube_xy is None and ctl.steps == 0:
+                    cube_xy, cube_yaw = seed_pose
+                out = ctl.step(q, cube_xy, cube_yaw)
+                if args.live:
+                    publish(out["command"])
+                res["command"] = out["command"]
+                res["stage"] = out["stage_name"]
+                log.write(time.monotonic() - t_start, q, out, cube_xy, cube_yaw)
+                if out["stage"] != last_stage or ctl.steps % 20 == 0:
+                    est = out["cube_est"] * 1000
+                    print(f"[{ctl.steps:4d}] {out['stage_name']:<9} 잡음={int(out['grasped'])} 개도={out['grip_open']:.2f} "
+                          f"손끝={np.round(out['tip'] * 1000, 0)} 추정큐브=({est[0]:.0f},{est[1]:.0f}) "
+                          f"행동={np.round(out['action'], 2)} 카메라={'O' if cube_xy is not None else 'X'}"
+                          f"{' IK거부' if out['ik_rejected'] else ''}"
+                          f"{'  규칙=' + ctl.phase if hasattr(ctl, 'phase') else ''}"
+                          f"{'  놓기=' + ctl.release_phase if ctl.release_phase else ''}", flush=True)
+                    last_stage = out["stage"]
+                if ctl.release_phase != last_rel:
+                    print(f"[{ctl.steps:4d}] 부드럽게 놓기: {last_rel or '-'} → {ctl.release_phase or '-'}  "
+                          f"손끝z={out['tip'][2] * 1000:.0f} mm 그리퍼명령={out['command'][5]:.2f}", flush=True)
+                    last_rel = ctl.release_phase
+                if out["stage"] == Stage.HOLD and stop_at_hold:
+                    res["t"] = time.monotonic() - t_start
+                    print(f"HOLD 도달 ({res['t']:.1f}초) → 정책 종료 (마지막 목표 유지)", flush=True)
+                    reached_hold = True
+                    res["result"] = "hold"
+                    break
+                spin(max(0.0, next_t - time.monotonic()))
+                if time.monotonic() - next_t > 0.025:
+                    node.get_logger().warn(f"주기 밀림 {1000 * (time.monotonic() - next_t):.0f} ms")
+            if not reached_hold:
+                res["t"] = time.monotonic() - t_start
+                if args.repeat:
+                    print(f"{args.max_steps * STEP_S:.0f}초 안에 HOLD 못 함 → 실패 (마지막 단계 {res['stage']})", flush=True)
+            if reached_hold and args.live and home_after is not None:
+                # HOLD 이후는 학습하지 않은 구간이라 정책을 멈추고, 손끝을 올린 뒤 홈(--repeat: 대기) 자세로 간다
+                print(f"{home_after:.1f}초 대기 후 {'대기' if args.repeat else '홈'} 자세로 이동 (Ctrl+C = 중단)", flush=True)
+                spin(home_after)
+                go_home(out["command"], rest["q"] if args.repeat else None)
+        except KeyboardInterrupt:
+            print("\nCtrl+C: 명령 중단 (마지막 목표 유지)")
+            res["result"] = "ctrlc"
+        finally:
+            log.close()
+            print(f"기록: {log.path}")
+        return res
+
+    def ask_next(n: int):
+        """다음 회차 큐브 배치 확인. y = 시작 신호, q = 종료(None). 대기 자세에서 본 큐브 (xy, yaw) 반환."""
+        while True:
+            ans = input(f"\n[{n}회차] 큐브를 시작 범위에 놓고 손을 뺐으면 y (= 시작 신호, 홈 자세로 간 뒤 바로 정책 실행), 끝내려면 q: ").strip().lower()
+            if ans == "q":
+                return None
+            if ans != "y":
+                continue
+            spin(0.3)
+            t0 = time.monotonic()
+            while cube_now()[0] is None and time.monotonic() - t0 < 2.0:
+                spin(0.05)
+            if cube_now()[0] is None:
+                print("  큐브가 안 보입니다 (/cube/pose가 안 옴, 시작 범위 밖이거나 조명). 확인하고 다시 y", flush=True)
+                continue
+            xy, yaw = cube_now()
+            print(f"  큐브 ({xy[0] * 1000:.1f}, {xy[1] * 1000:.1f}) mm yaw {np.degrees(yaw):.1f}°", flush=True)
+            return (xy.copy(), float(yaw))
+
+    def start_repeat_trial(seed_pose) -> dict:
+        """--repeat 2회차부터: 홈 자세로 이동 → 새 pose (홈에서 가리면 대기 자세에서 본 위치) → 정책."""
+        home = ctl.home_q(st["q"])
+        print(f"  시작 자세로 {args.home_seconds:.0f}초 동안 이동", flush=True)
+        move_to(home, args.home_seconds)
+        spin(1.0)
+        t0 = time.monotonic()
+        use_seed = False
+        while cube_now()[0] is None:
+            spin(0.05)
+            if time.monotonic() - t0 > 1.0:
+                use_seed = True
+                print(f"  큐브가 지금 안 보임 (홈 자세에서 가림) → 대기 자세에서 본 위치 ({seed_pose[0][0] * 1000:.1f}, "
+                      f"{seed_pose[0][1] * 1000:.1f}) mm, yaw {np.degrees(seed_pose[1]):.1f}°로 시작", flush=True)
                 break
-            spin(max(0.0, next_t - time.monotonic()))
-            if time.monotonic() - next_t > 0.025:
-                node.get_logger().warn(f"주기 밀림 {1000 * (time.monotonic() - next_t):.0f} ms")
-        if reached_hold and args.live and args.home_after is not None:
-            # 12/18: HOLD 뒤 정책은 학습 범위 밖(시뮬은 HOLD 2초 후 끝)이라 팔을 휘저어 놓은 큐브를 칠 수 있다.
-            # 정책을 멈추고 몇 초 그대로 둔 뒤, 손끝을 3 cm 올리고 시작 자세(home)로 천천히 돌아간다.
-            print(f"{args.home_after:.1f}초 대기 후 홈 자세로 이동 (Ctrl+C = 중단)", flush=True)
-            spin(args.home_after)
-            last = np.asarray(out["command"], dtype=np.float64)
-            up = ctl.lift_q(last)
-            move_to(up, 1.0, start=last)
-            move_to(ctl.home_q(up), args.home_seconds, start=up)
-            spin(0.5)
-            print("홈 자세 도착", flush=True)
+        return run_policy(use_seed, seed_pose)
+
+    if args.repeat and not (args.live and args.go_home):
+        sys.exit("--repeat는 --live --go-home과 같이 써야 합니다.")
+    stop_at_hold = args.stop_at_hold or args.home_after is not None or args.repeat
+    home_after = 2.0 if (args.repeat and args.home_after is None) else args.home_after
+
+    results = []
+    try:
+        # ---------------- 1회차: 기존 1회 실행과 같은 순서
+        print("관절각·큐브 pose 기다리는 중...", flush=True)
+        t0 = time.monotonic()
+        parked = False
+        while st["q"] is None or cube_now()[0] is None:
+            spin(0.1)
+            # 팔이 큐브를 가려 pose가 안 오면 (--park) 대기 자세로 옮긴 뒤 다시 기다림
+            if (args.park and args.live and not parked and st["q"] is not None
+                    and time.monotonic() - t0 > 2.0):
+                park = ctl.park_q(st["q"], np.asarray(args.park_xyz_mm) / 1000.0)
+                print(f"큐브가 안 보임 (팔에 가렸을 수 있음) → 대기 자세로 {args.home_seconds:.0f}초 동안 이동: {np.round(park, 3)}")
+                if input("움직입니다. 계속? [y/N] ").strip().lower() != "y":
+                    sys.exit("취소")
+                move_to(park, args.home_seconds)
+                spin(1.0)
+                parked = True
+                t0 = time.monotonic()
+            if time.monotonic() - t0 > 10.0:
+                print(f"  10초 동안 못 받음: joint_states {'OK' if st['q'] is not None else '없음'}, "
+                      f"cube pose {'OK' if cube_now()[0] is not None else '없음/오래됨'}", flush=True)
+                t0 = time.monotonic()
+        xy, yaw = cube_now()
+        seed_pose = (xy.copy(), float(yaw))     # 홈 자세에서 가려질 경우 첫 관측으로 쓸 값
+        if args.repeat:
+            # 홈 자세는 시작 범위 큐브를 가릴 수 있어, 회차 사이에는 손끝을 로봇 쪽(-x)으로 당기고 조금 올린 고정 자세에서 기다린다
+            home0 = ctl.home_q(st["q"])
+            goal = ctl.kin._home_eef + np.array([-args.rest_back_mm, 0.0, args.rest_up_mm]) / 1000.0 + ctl.fk_corr
+            rest["q"] = ctl.park_q(home0, goal)
+            print(f"회차 사이 대기 자세 (홈에서 뒤로 {args.rest_back_mm:.0f} mm, 위로 {args.rest_up_mm:.0f} mm): "
+                  f"{np.round(rest['q'], 3)}, EEF {np.round(goal * 1000)} mm", flush=True)
+        tip = ctl.tip_xyz(st["q"])
+        print(f"시작: 관절 {np.round(st['q'], 3)}\n      손끝 FK {np.round(tip * 1000, 1)} mm, "
+              f"큐브 ({xy[0] * 1000:.1f}, {xy[1] * 1000:.1f}) mm yaw {np.degrees(yaw):.1f}°", flush=True)
+
+        if args.live:
+            if args.go_home:
+                home = ctl.home_q(st["q"])
+                print(f"시작 자세로 {args.home_seconds:.0f}초 동안 이동: {np.round(home, 3)}")
+                if input("움직입니다. 계속? [y/N] ").strip().lower() != "y":
+                    sys.exit("취소")
+                move_to(home, args.home_seconds)
+                spin(1.0)
+            if input("정책을 실행합니다 (Ctrl+C = 멈춤). 계속? [y/N] ").strip().lower() != "y":
+                sys.exit("취소")
+        else:
+            print("그림자 모드: /joint_targets에 보내지 않음. 큐브·팔을 손으로 옮기며 단계·행동을 확인하세요.")
+
+        # input() 동안 쌓인 오래된 pose 대신 새 pose를 받은 뒤 시작한다 (첫 Step부터 큐브 위치가 있어야 함).
+        # 1초 안에 안 오면 홈 이동 전에 본 위치를 첫 관측으로 쓴다.
+        spin(0.2)
+        t0 = time.monotonic()
+        use_seed = False
+        while cube_now()[0] is None:
+            spin(0.05)
+            if time.monotonic() - t0 > 1.0:
+                use_seed = True
+                print(f"  큐브가 지금 안 보임 (홈 자세에서 가림) → 홈 이동 전 위치 ({seed_pose[0][0] * 1000:.1f}, "
+                      f"{seed_pose[0][1] * 1000:.1f}) mm, yaw {np.degrees(seed_pose[1]):.1f}°로 시작. 그 사이 큐브를 옮겼으면 Ctrl+C",
+                      flush=True)
+                break
+        results.append(run_policy(use_seed, seed_pose))
+
+        # ---------------- 2회차부터 (--repeat): HOLD → 2초 → 대기 자세, 큐브 배치 확인 → 홈 → 다시 실행
+        while args.repeat and results[-1]["result"] != "ctrlc":
+            if results[-1]["result"] == "timeout":
+                if input("손끝을 3 cm 올리고 대기 자세로 이동합니다 (그리퍼 열림). 계속? [y=이동 / 그 외=종료] ").strip().lower() != "y":
+                    break
+                try:
+                    go_home(results[-1]["command"] if results[-1]["command"] is not None else st["q"], rest["q"])
+                except KeyboardInterrupt:
+                    print("\nCtrl+C: 이동 중단")
+                    break
+            seen = ask_next(len(results) + 1)
+            if seen is None:
+                break
+            try:
+                results.append(start_repeat_trial(seen))
+            except KeyboardInterrupt:
+                print("\nCtrl+C: 홈 이동 중단")
+                break
     except KeyboardInterrupt:
-        print("\nCtrl+C: 명령 중단 (마지막 목표 유지)")
+        print("\nCtrl+C: 종료")
     finally:
-        log.close()
-        print(f"기록: {log.path}")
+        if args.repeat and results:
+            print("\n===== 회차 요약 =====")
+            for i, r in enumerate(results, 1):
+                name = {"hold": "HOLD 도달", "timeout": "실패 (시간 초과)", "ctrlc": "Ctrl+C 중단"}[r["result"]]
+                took = "" if r["t"] is None else f"{r['t']:.1f}초"
+                print(f"{i}회차: {name}  {took}  마지막 단계 {r['stage']}")
         node.destroy_node()
         rclpy.shutdown()
 
@@ -676,39 +760,44 @@ def main() -> None:
     r.add_argument("--home-after", type=float, default=None, metavar="SEC",
                    help="HOLD에서 정책을 멈추고 SEC초 뒤 손끝 3 cm 올린 다음 홈 자세로 이동 (--live, --stop-at-hold 포함). "
                         "이동 시간은 --home-seconds")
+    r.add_argument("--repeat", action="store_true",
+                   help="여러 회차 연속 실행 (--live --go-home 필요, --stop-at-hold 포함). HOLD 뒤 2초(--home-after로 변경) 대기 → "
+                        "손끝 3 cm 올리고 대기 자세(홈 자세에서 로봇 쪽으로 물러난 고정 자세, 카메라 안 가림)로 이동 → "
+                        "큐브 배치 확인(y = 홈 자세로 간 뒤 다음 회차 시작, q = 종료). 빼면 기존처럼 1회만")
+    r.add_argument("--rest-back-mm", type=float, default=100.0,
+                   help="--repeat 대기 자세: 홈 EEF(250, 0, 60 mm)에서 로봇 쪽(-x)으로 물러날 거리")
+    r.add_argument("--rest-up-mm", type=float, default=40.0, help="--repeat 대기 자세: 홈 EEF보다 올릴 높이")
     r.add_argument("--pose-topic", default="/cube/pose")
     r.add_argument("--park", action="store_true",
                    help="시작할 때 큐브가 2초 안 보이면 (팔에 가림) 카메라를 안 가리는 대기 자세로 옮긴 뒤 다시 기다림 (--live)")
     r.add_argument("--park-xyz-mm", type=float, nargs=3, default=(170.0, 0.0, 80.0), metavar=("X", "Y", "Z"),
-                   help="--park 대기 자세의 EEF 위치 (mm). 시작 범위 x 270~330보다 로봇 쪽")
+                   help="--park 대기 자세의 EEF 위치 (mm)")
     r.add_argument("--grip-open-cmd", type=float, default=1.056,
-                   help="실물 그리퍼 열림 명령. 시뮬 열림 0.80 + grip-offset 0.256 (6주차 값 0.80은 시뮬 기준 덜 열림)")
-    r.add_argument("--grip-closed-cmd", type=float, default=0.00, help="실물 그리퍼 닫힘 명령 (6주차 0.00)")
+                   help="실물 그리퍼 열림 명령 (시뮬 열림 0.80 + grip-offset)")
+    r.add_argument("--grip-closed-cmd", type=float, default=0.00, help="실물 그리퍼 닫힘 명령")
     r.add_argument("--grip-offset", type=float, default=0.256,
-                   help="실물 그리퍼 각 - 시뮬 그리퍼 각 (12/2 실측: 큐브 쥔 각 0.318 - 시뮬 0.062)")
+                   help="실물 그리퍼 각 - 시뮬 그리퍼 각 (큐브를 쥐었을 때 기준)")
     r.add_argument("--fk-corr-mm", type=float, nargs=3, default=(0.0, 0.0, 0.0), metavar=("DX", "DY", "DZ"),
-                   help="실물 손끝 = 시뮬 FK + 이 값(mm). 12/9 실측 -9 -7 6 (빨간 점·한 칸 앞 점, 큐브 잡은 높이)")
+                   help="실물 손끝 = 시뮬 FK + 이 값(mm)")
     r.add_argument("--place-cmd-z", action="store_true",
-                   help="PLACE→HOLD 높이 조건을 명령 손끝 높이로도 인정 (뻗은 자세 서보 처짐 대응, 12/9)")
+                   help="PLACE->HOLD 높이 조건을 명령 손끝 높이로도 인정 (뻗은 자세 서보 처짐 대응)")
     r.add_argument("--joint-i-gain", type=float, default=0.0,
-                   help="관절 오차 적분 보정 게인 (Step당, 0 = 끔). 서보 처짐으로 APPROACH에 멈출 때 0.3 정도 (12/9)")
-    r.add_argument("--joint-i-max", type=float, default=0.06, help="관절 적분 보정 한계 (rad). 12/9 실측 정지 오차 최대 0.049")
+                   help="관절 오차 적분 보정 게인 (Step당, 0 = 끔)")
+    r.add_argument("--joint-i-max", type=float, default=0.06, help="관절 적분 보정 한계 (rad)")
     r.add_argument("--out", default=str(ROOT / "runs" / "real_logs"))
     for sp in (s, r):
         sp.add_argument("--soft-release", action="store_true",
-                        help="PLACE에서 정책이 열기를 내면 이어받아: 바닥 근처까지 천천히 하강 → 정지 → 천천히 열기 → 수직 상승 (12/18)")
+                        help="PLACE에서 정책이 열기를 내면 넘겨받아 천천히 내리고, 열고, 수직으로 올림")
         sp.add_argument("--release-gap-mm", type=float, default=3.0, help="--soft-release: 놓을 때 큐브 밑면 높이 (바닥 위 mm)")
         sp.add_argument("--release-open-steps", type=int, default=10, help="--soft-release: 그리퍼 여는 데 쓰는 Step (10 = 0.5초)")
         sp.add_argument("--goal-offset-mm", type=float, nargs=2, default=(0.0, 0.0), metavar=("DX", "DY"),
-                        help="정책 관측·FSM의 목표 좌표에 더할 값(mm). 행동은 정책 그대로 (관측 보정). "
-                             "12/18 순정 로그: 놓은 큐브가 x로 ~13 mm 짧음. 단 시뮬에서 목표를 옮기면 정책이 불안정 "
-                             "(학습 내내 목표 고정이라): 10 mm → 큐브는 ~3 mm만 더 가고 7판 중 2판 실패. 기본 0 = 끔")
+                        help="정책 관측·FSM의 목표 좌표에 더할 값(mm). 학습 때 목표가 고정이라 크게 옮기면 불안정")
         sp.add_argument("--release-gate", action="store_true",
-                        help="(--soft-release 대신) 정책 움직임은 그대로, 바닥 가까이 올 때까지 그리퍼를 닫아 두고 열 때 팔 고정 + 천천히 열기 (Jetson 12/18)")
+                        help="(--soft-release 대신) 바닥 가까이 올 때까지 그리퍼를 닫아 두고, 열 때 팔 고정")
         sp.add_argument("--release-tol-mm", type=float, default=5.0, help="--release-gate: GRASP 단계 손끝 최저 높이 + 이 값 이하에서 열기")
         sp.add_argument("--release-wait-steps", type=int, default=20, help="--release-gate: 높이 기다리는 최대 Step (20 = 1초)")
         sp.add_argument("--release-ramp-steps", type=int, default=1,
-                        help="--release-gate: 그리퍼 명령을 이 Step에 걸쳐 열기 (1 = 바로. 실물은 서보 속도 한계로 어차피 ~0.4초)")
+                        help="--release-gate: 그리퍼 명령을 이 Step에 걸쳐 열기 (1 = 바로)")
         sp.add_argument("--release-hold-steps", type=int, default=10, help="--release-gate: 열 때 팔 고정 최소 Step (실제로 열릴 때까지, 최대 +10)")
         sp.add_argument("--release-lift-mm", type=float, default=35.0,
                         help="--release-gate: 연 뒤 손끝이 잡은 높이 + 이 값이 될 때까지 수직으로만 올리고 정책에 돌려줌")
